@@ -1,0 +1,51 @@
+export type ThemeMode = 'personal' | 'friends';
+export type AppTab = 'feed' | 'write' | 'stats' | 'group';
+export type EmotionType =
+  | 'joy'
+  | 'sadness'
+  | 'anger'
+  | 'anxiety'
+  | 'calm'
+  | 'tired';
+export type ReactionType = 'like' | 'support' | 'hug';
+
+export interface Emotion {
+  type: EmotionType;
+  label: string;
+  emoji: string;
+  color: string;
+}
+
+export interface User {
+  id: string;
+  nickname: string;
+  profileImageUrl?: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  inviteCode: string;
+  members: User[];
+}
+
+export interface Post {
+  id: string;
+  author: User;
+  emotion: EmotionType;
+  content?: string;
+  tags: string[];
+  createdAt: string;
+  type: 'personal' | 'friend_emotion' | 'friend_post';
+  groupId?: string;
+  reactions: Record<ReactionType, string[]>;
+}
+
+export interface Question {
+  id: string;
+  groupId: string;
+  asker: User;
+  content: string;
+  createdAt: string;
+  answerCount: number;
+}
