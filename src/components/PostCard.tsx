@@ -1,6 +1,11 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
-import {Heart, MessageCircle, SmilePlus} from 'lucide-react-native';
+import {
+  MessageCircle,
+  MoreHorizontal,
+  Smile,
+  Sparkles,
+} from 'lucide-react-native';
 import {Post, ReactionType, ThemeMode} from '../types';
 import {colors, radius} from '../theme';
 import {EmotionBadge} from './EmotionBadge';
@@ -10,9 +15,9 @@ const reactionMeta: Array<{
   label: string;
   emoji: string;
 }> = [
-  {type: 'like', label: '좋아요', emoji: '♥'},
-  {type: 'support', label: '응원', emoji: '✦'},
-  {type: 'hug', label: '토닥', emoji: '☕'},
+  {type: 'like', label: '좋아요', emoji: '👍'},
+  {type: 'support', label: '응원', emoji: '✨'},
+  {type: 'hug', label: '안아주기', emoji: '🤗'},
 ];
 
 export function PostCard({
@@ -24,151 +29,305 @@ export function PostCard({
   theme: ThemeMode;
   onReaction: (postId: string, reaction: ReactionType) => void;
 }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const accent =
-    theme === 'personal'
-      ? colors.personal.accent
-      : colors.friends.accent;
+    theme === 'personal' ? colors.personal.accent : colors.friends.accent;
   const date = new Intl.DateTimeFormat('ko-KR', {
     month: 'long',
     day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
   }).format(new Date(post.createdAt));
+  const isEmotionShare = post.type === 'friend_emotion';
+  const isFeaturedPersonal =
+    theme === 'personal' && post.id === 'post_personal_1';
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, theme === 'friends' && styles.friendCard]}>
       <View style={styles.header}>
-        <View style={styles.avatar}>
+        <View
+          style={[
+            styles.avatar,
+            theme === 'friends'
+              ? styles.friendAvatar
+              : styles.personalAvatar,
+          ]}>
           <Text style={styles.avatarText}>{post.author.nickname[0]}</Text>
         </View>
         <View style={styles.authorBlock}>
-          <Text style={styles.author}>{post.author.nickname}</Text>
-          <Text style={styles.date}>{date}</Text>
+          <Text style={styles.author}>
+            {theme === 'personal' ? (
+              <EmotionTitle post={post} />
+            ) : (
+              post.author.nickname
+            )}
+          </Text>
+          <Text style={styles.date}>{date} (월)</Text>
         </View>
-        <EmotionBadge emotion={post.emotion} compact />
+        <Pressable accessibilityLabel="게시물 메뉴" style={styles.moreButton}>
+          <MoreHorizontal size={16} color="#B4B7B2" />
+        </Pressable>
       </View>
 
-      {post.content ? <Text style={styles.content}>{post.content}</Text> : null}
+      {isEmotionShare ? (
+        <View style={styles.emotionShare}>
+          <EmotionBadge emotion={post.emotion} compact />
+          <Text style={styles.emotionShareText}>
+            {post.author.nickname}님이 오늘{' '}
+            <Text style={[styles.emotionEmphasis, {color: accent}]}>
+              피곤한 감정
+            </Text>
+            을
+            전했어요
+          </Text>
+          <Text style={styles.emotionShareHint}>
+            오늘 하루에 어울리는 따뜻한 공감으로 전해 보세요 ✨
+          </Text>
+        </View>
+      ) : post.content ? (
+        <Text style={styles.content}>{post.content}</Text>
+      ) : null}
+
+      {isFeaturedPersonal ? (
+        <View accessibilityLabel="햄버거 사진" style={styles.photo}>
+          <View style={styles.photoGlow} />
+          <Text style={styles.photoEmoji}>🍔</Text>
+        </View>
+      ) : null}
 
       {post.tags.length > 0 ? (
         <View style={styles.tags}>
           {post.tags.map(tag => (
-            <Text key={tag} style={[styles.tag, {color: accent}]}>
-              #{tag}
-            </Text>
+            <View key={tag} style={[styles.tag, {backgroundColor: `${accent}10`}]}>
+              <Text style={[styles.tagText, {color: accent}]}>#{tag}</Text>
+            </View>
           ))}
+          {theme === 'personal' && isFeaturedPersonal ? (
+            <View style={styles.representative}>
+              <Sparkles size={10} color="#9C958C" />
+              <Text style={styles.representativeText}>대표 지정</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
       {theme === 'friends' ? (
-        <View style={styles.actions}>
-          {reactionMeta.map(item => (
+        <>
+          {pickerOpen ? (
+            <View style={styles.reactionPicker}>
+              {reactionMeta.map(item => (
+                <Pressable
+                  key={item.type}
+                  onPress={() => {
+                    onReaction(post.id, item.type);
+                    setPickerOpen(false);
+                  }}
+                  style={styles.pickerItem}>
+                  <Text style={styles.pickerEmoji}>{item.emoji}</Text>
+                  <Text style={styles.pickerLabel}>{item.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          <View style={styles.actions}>
             <Pressable
-              key={item.type}
               accessibilityRole="button"
-              accessibilityLabel={`${item.label} 반응`}
-              onPress={() => onReaction(post.id, item.type)}
-              style={({pressed}) => [
-                styles.reaction,
-                pressed && styles.pressed,
-              ]}>
-              <Text style={styles.reactionEmoji}>{item.emoji}</Text>
-              <Text style={styles.reactionCount}>
-                {post.reactions[item.type].length}
-              </Text>
+              accessibilityLabel="공감 반응 선택"
+              onPress={() => setPickerOpen(value => !value)}
+              style={[styles.reaction, pickerOpen && {borderColor: accent}]}>
+              <Smile size={13} color={accent} />
+              <Text style={[styles.actionLabel, {color: accent}]}>공감</Text>
             </Pressable>
-          ))}
-          <View style={styles.commentHint}>
-            <MessageCircle size={15} color={colors.muted} />
-            <Text style={styles.commentText}>댓글</Text>
+            {reactionMeta.map(item =>
+              post.reactions[item.type].length > 0 ? (
+                <Pressable
+                  key={item.type}
+                  accessibilityLabel={`${item.label} 반응`}
+                  onPress={() => onReaction(post.id, item.type)}
+                  style={styles.reaction}>
+                  <Text style={styles.reactionEmoji}>{item.emoji}</Text>
+                  <Text style={styles.reactionCount}>
+                    {post.reactions[item.type].length}
+                  </Text>
+                </Pressable>
+              ) : null,
+            )}
+            {!isEmotionShare ? (
+              <View style={styles.commentHint}>
+                <MessageCircle size={13} color={colors.muted} />
+                <Text style={styles.commentText}>댓글</Text>
+              </View>
+            ) : null}
           </View>
-        </View>
-      ) : (
-        <View style={styles.privateHint}>
-          <Heart size={14} color={accent} />
-          <Text style={[styles.privateText, {color: accent}]}>
-            나만 볼 수 있는 기록
-          </Text>
-          <SmilePlus size={14} color={accent} />
-        </View>
-      )}
+        </>
+      ) : null}
     </View>
   );
 }
 
+function EmotionTitle({post}: {post: Post}) {
+  const titles: Record<Post['emotion'], string> = {
+    joy: '기쁨',
+    sadness: '슬픔',
+    anger: '화남',
+    anxiety: '불안',
+    calm: '평온',
+    tired: '피곤',
+  };
+  return <Text>{titles[post.emotion]}</Text>;
+}
+
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: 18,
-    marginBottom: 14,
-    padding: 16,
-    borderRadius: radius.lg,
+    marginHorizontal: 13,
+    marginBottom: 10,
+    padding: 13,
+    borderRadius: 14,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: '#ECECE7',
     shadowColor: '#5A4B3B',
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    elevation: 2,
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 1,
   },
+  friendCard: {borderColor: '#E1E9E5'},
   header: {flexDirection: 'row', alignItems: 'center'},
   avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F1ECE5',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#DDE3DE',
+  },
+  friendAvatar: {backgroundColor: '#EAF2EE'},
+  personalAvatar: {backgroundColor: '#EEF4EA'},
+  avatarText: {fontSize: 12, fontWeight: '900', color: colors.ink},
+  authorBlock: {flex: 1, marginLeft: 8},
+  author: {fontSize: 11, fontWeight: '900', color: colors.ink},
+  date: {fontSize: 7, color: colors.muted, marginTop: 3},
+  moreButton: {
+    width: 30,
+    height: 30,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  content: {
+    color: '#4B4C48',
+    fontSize: 10,
+    lineHeight: 17,
+    marginTop: 12,
+  },
+  emotionShare: {
+    marginTop: 11,
+    minHeight: 105,
+    padding: 14,
+    borderWidth: 1.2,
+    borderColor: '#2E3532',
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {fontSize: 16, fontWeight: '800', color: colors.ink},
-  authorBlock: {flex: 1, marginLeft: 10},
-  author: {fontSize: 14, fontWeight: '800', color: colors.ink},
-  date: {fontSize: 10, color: colors.muted, marginTop: 2},
-  content: {
-    color: '#4A443F',
-    fontSize: 14,
-    lineHeight: 22,
-    marginTop: 15,
+  emotionShareText: {
+    marginTop: 8,
+    textAlign: 'center',
+    fontSize: 10,
+    color: colors.ink,
   },
-  tags: {flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 12},
-  tag: {fontSize: 11, fontWeight: '700'},
-  actions: {
-    flexDirection: 'row',
+  emotionEmphasis: {fontWeight: '900'},
+  emotionShareHint: {
+    marginTop: 8,
+    fontSize: 7,
+    color: '#9A9B96',
+    textAlign: 'center',
+  },
+  photo: {
+    height: 160,
+    marginTop: 12,
+    borderRadius: 10,
+    overflow: 'hidden',
     alignItems: 'center',
-    gap: 7,
-    marginTop: 15,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F1ECE7',
+    justifyContent: 'center',
+    backgroundColor: '#2B211C',
   },
-  reaction: {
+  photoGlow: {
+    position: 'absolute',
+    width: 190,
+    height: 100,
+    borderRadius: 90,
+    backgroundColor: '#7D3D18',
+    opacity: 0.75,
+  },
+  photoEmoji: {fontSize: 88},
+  tags: {flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 10},
+  tag: {
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  tagText: {fontSize: 7, fontWeight: '800'},
+  representative: {
+    marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#F7F4F0',
-    borderRadius: radius.pill,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
   },
-  pressed: {opacity: 0.55},
-  reactionEmoji: {fontSize: 13, color: colors.ink},
-  reactionCount: {fontSize: 11, fontWeight: '700', color: colors.ink},
+  representativeText: {fontSize: 7, color: '#918D87'},
+  reactionPicker: {
+    position: 'absolute',
+    left: 13,
+    bottom: 43,
+    zIndex: 10,
+    flexDirection: 'row',
+    paddingHorizontal: 7,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: '#343A37',
+    borderRadius: 12,
+    backgroundColor: colors.white,
+    shadowColor: '#222',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  pickerItem: {
+    minWidth: 67,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  pickerEmoji: {fontSize: 13},
+  pickerLabel: {fontSize: 8, fontWeight: '700', color: colors.ink},
+  actions: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 9,
+  },
+  reaction: {
+    height: 27,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderColor: '#E2E6E2',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    backgroundColor: '#FEFFFE',
+  },
+  actionLabel: {fontSize: 8, fontWeight: '800'},
+  reactionEmoji: {fontSize: 10},
+  reactionCount: {fontSize: 8, fontWeight: '800', color: colors.ink},
   commentHint: {
     marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  commentText: {fontSize: 11, color: colors.muted},
-  privateHint: {
-    marginTop: 14,
-    paddingTop: 11,
-    borderTopWidth: 1,
-    borderTopColor: '#F1ECE7',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  privateText: {fontSize: 10, fontWeight: '700'},
+  commentText: {fontSize: 8, color: colors.muted},
 });

@@ -1,11 +1,86 @@
-import React, {useMemo, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
-import {HelpCircle, LockKeyhole, Sparkles} from 'lucide-react-native';
+import React, {useEffect, useMemo, useState} from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  HelpCircle,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react-native';
 import {PostCard} from '../components/PostCard';
 import {useApp} from '../state/AppContext';
-import {colors, radius} from '../theme';
+import {colors} from '../theme';
 
-export function FeedView() {
+type PresetPeriod = 'today' | 'week' | 'month';
+type PeriodType = PresetPeriod | 'custom';
+
+const periodLabels: Record<PresetPeriod, string> = {
+  today: '오늘',
+  week: '최근 7일',
+  month: '이번 달',
+};
+const DEFAULT_RANGE_START = '2026-07-20';
+const DEFAULT_RANGE_END = '2026-07-31';
+
+function buildCalendarDays(year: number, month: number) {
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const lastDate = new Date(year, month, 0).getDate();
+  const cells = Array.from({length: firstWeekday + lastDate}, (_, index) =>
+    index < firstWeekday ? '' : String(index - firstWeekday + 1),
+  );
+  while (cells.length % 7 !== 0) {
+    cells.push('');
+  }
+  return cells;
+}
+
+function toDateKey(year: number, month: number, day: number) {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(
+    2,
+    '0',
+  )}`;
+}
+
+function formatRangeSummary(start: string, end: string) {
+  const [startYear, startMonth, startDay] = start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = end.split('-').map(Number);
+  if (start === end) {
+    return `${startMonth}월 ${startDay}일`;
+  }
+  if (startYear === endYear && startMonth === endMonth) {
+    return `${startMonth}월 ${startDay}일 - ${endMonth}월 ${endDay}일`;
+  }
+  return `${startYear}.${startMonth}.${startDay} - ${endYear}.${endMonth}.${endDay}`;
+}
+
+function parseDateKey(dateKey: string) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return {year, month, day};
+}
+
+function matchesDateRange(createdAt: string, start: string, end: string) {
+  const createdDate = createdAt.slice(0, 10);
+  return createdDate >= start && createdDate <= end;
+}
+
+export function FeedView({
+  calendarOpen = false,
+  onCalendarOpenChange,
+}: {
+  calendarOpen?: boolean;
+  onCalendarOpenChange: (open: boolean) => void;
+}) {
   const {
     currentTheme,
     selectedGroup,
@@ -14,179 +89,910 @@ export function FeedView() {
     toggleReaction,
   } = useApp();
   const [friendTab, setFriendTab] = useState<'feed' | 'questions'>('feed');
+  const [questionOpen, setQuestionOpen] = useState(false);
+  const [period, setPeriod] = useState<PeriodType>('custom');
+  const [rangeStart, setRangeStart] = useState(DEFAULT_RANGE_START);
+  const [rangeEnd, setRangeEnd] = useState(DEFAULT_RANGE_END);
+  const [draftPeriod, setDraftPeriod] = useState<PeriodType>('custom');
+  const [draftStart, setDraftStart] = useState(DEFAULT_RANGE_START);
+  const [draftEnd, setDraftEnd] = useState<string | null>(DEFAULT_RANGE_END);
+  const [draftYear, setDraftYear] = useState(2026);
+  const [draftMonth, setDraftMonth] = useState(7);
   const isPersonal = currentTheme === 'personal';
-  const accent = isPersonal
-    ? colors.personal.accent
-    : colors.friends.accent;
+  const periodSummary = formatRangeSummary(rangeStart, rangeEnd);
+
+  useEffect(() => {
+    if (!calendarOpen) {
+      return;
+    }
+    const startDate = parseDateKey(rangeStart);
+    setDraftPeriod(period);
+    setDraftStart(rangeStart);
+    setDraftEnd(rangeEnd);
+    setDraftYear(startDate.year);
+    setDraftMonth(startDate.month);
+  }, [calendarOpen, period, rangeEnd, rangeStart]);
+
+  const selectPreset = (nextPeriod: PresetPeriod) => {
+    const today = new Date(2026, 6, 30);
+    let start = new Date(today);
+    let end = new Date(today);
+    if (nextPeriod === 'week') {
+      start.setDate(today.getDate() - 6);
+    }
+    if (nextPeriod === 'month') {
+      start = new Date(today.getFullYear(), today.getMonth(), 1);
+      end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    }
+    setDraftPeriod(nextPeriod);
+    setDraftStart(
+      toDateKey(start.getFullYear(), start.getMonth() + 1, start.getDate()),
+    );
+    setDraftEnd(
+      toDateKey(end.getFullYear(), end.getMonth() + 1, end.getDate()),
+    );
+    setDraftYear(today.getFullYear());
+    setDraftMonth(today.getMonth() + 1);
+  };
+
+  const selectRangeDay = (day: string) => {
+    const selectedDate = toDateKey(draftYear, draftMonth, Number(day));
+    setDraftPeriod('custom');
+    if (draftEnd) {
+      setDraftStart(selectedDate);
+      setDraftEnd(null);
+      return;
+    }
+    if (selectedDate < draftStart) {
+      setDraftEnd(draftStart);
+      setDraftStart(selectedDate);
+      return;
+    }
+    setDraftEnd(selectedDate);
+  };
 
   const visiblePosts = useMemo(
     () =>
       posts.filter(post =>
         isPersonal
-          ? post.type === 'personal'
+          ? post.type === 'personal' &&
+            matchesDateRange(post.createdAt, rangeStart, rangeEnd)
           : post.groupId === selectedGroup?.id && post.type !== 'personal',
       ),
-    [isPersonal, posts, selectedGroup?.id],
+    [
+      isPersonal,
+      posts,
+      rangeEnd,
+      rangeStart,
+      selectedGroup?.id,
+    ],
   );
   const visibleQuestions = questions.filter(
     question => question.groupId === selectedGroup?.id,
   );
 
-  return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}>
-      <View style={styles.intro}>
-        <View style={[styles.introIcon, {backgroundColor: `${accent}18`}]}>
-          {isPersonal ? (
-            <LockKeyhole size={18} color={accent} />
+  if (isPersonal) {
+    return (
+      <View style={styles.personalRoot}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.personalContent}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.dateStrip}>
+            <View style={styles.dateLeft}>
+              <CalendarDays size={14} color={colors.personal.accent} />
+              <View>
+                <Text style={styles.dateText}>조회 기간</Text>
+                <Text style={styles.dateSummary}>{periodSummary}</Text>
+              </View>
+            </View>
+            <View style={styles.representativeHint}>
+              <Text style={styles.representativeHintText}>
+                오늘의 대표 감정 지정
+              </Text>
+              <Text style={styles.miniEmotion}>😌</Text>
+              <Text style={styles.miniEmotion}>😊</Text>
+            </View>
+          </View>
+
+          {visiblePosts.length > 0 ? (
+            visiblePosts.map(post => (
+              <PostCard
+                key={post.id}
+                post={post}
+                theme={currentTheme}
+                onReaction={toggleReaction}
+              />
+            ))
           ) : (
-            <Sparkles size={18} color={accent} />
+            <EmptyState
+              message="해당 날짜에 작성한 감정 조각이 없어요"
+              detail="다른 날짜를 선택하거나 새로운 기록을 남겨보세요."
+            />
           )}
-        </View>
-        <View style={styles.introText}>
-          <Text style={styles.title}>
-            {isPersonal ? '나만의 기록' : '우리의 오늘'}
+        </ScrollView>
+        {calendarOpen ? (
+          <CalendarOverlay
+            period={draftPeriod}
+            rangeStart={draftStart}
+            rangeEnd={draftEnd}
+            year={draftYear}
+            month={draftMonth}
+            onPeriodChange={selectPreset}
+            onDayChange={selectRangeDay}
+            onMonthChange={(year, month) => {
+              setDraftYear(year);
+              setDraftMonth(month);
+            }}
+            onApply={() => {
+              setPeriod(draftPeriod);
+              setRangeStart(draftStart);
+              setRangeEnd(draftEnd ?? draftStart);
+              onCalendarOpenChange(false);
+            }}
+            onClose={() => onCalendarOpenChange(false)}
+          />
+        ) : null}
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <View style={styles.friendTabs}>
+        <Pressable
+          onPress={() => setFriendTab('feed')}
+          style={[
+            styles.friendTab,
+            friendTab === 'feed' && styles.friendTabSelected,
+          ]}>
+          <Text
+            style={[
+              styles.friendTabText,
+              friendTab === 'feed' && styles.friendTabTextSelected,
+            ]}>
+            공유 피드
           </Text>
-          <Text style={styles.subtitle}>
-            {isPersonal
-              ? '오늘의 마음을 조용히 모아보세요.'
-              : `${selectedGroup?.name ?? '친구 그룹'}의 따뜻한 조각들`}
+          <View style={styles.countBadge}>
+            <Text style={styles.countText}>{visiblePosts.length + 3}</Text>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={() => setFriendTab('questions')}
+          style={[
+            styles.friendTab,
+            friendTab === 'questions' && styles.friendTabSelected,
+          ]}>
+          <Text
+            style={[
+              styles.friendTabText,
+              friendTab === 'questions' && styles.friendTabTextSelected,
+            ]}>
+            질문 답변
           </Text>
-        </View>
+          <View style={styles.countBadge}>
+            <Text style={styles.countText}>{visibleQuestions.length + 1}</Text>
+          </View>
+        </Pressable>
       </View>
 
-      {!isPersonal ? (
-        <View style={styles.segment}>
-          {(['feed', 'questions'] as const).map(tab => (
-            <Pressable
-              key={tab}
-              onPress={() => setFriendTab(tab)}
-              style={[
-                styles.segmentButton,
-                friendTab === tab && styles.segmentSelected,
-              ]}>
-              <Text
-                style={[
-                  styles.segmentText,
-                  friendTab === tab && {color: accent},
-                ]}>
-                {tab === 'feed' ? '공유 피드' : '질문 답변'}
-              </Text>
-            </Pressable>
-          ))}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.friendContent}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.questionBanner}>
+          <View style={styles.bannerCopy}>
+            <Text style={styles.bannerGroup}>
+              {selectedGroup?.name ?? '모아 메이트 🍃'} · 질문 던지기
+            </Text>
+            <Text style={styles.bannerTitle}>
+              친구들의 오늘 마음이 궁금한가요? 🤔
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setQuestionOpen(true)}
+            style={styles.questionButton}>
+            <HelpCircle size={13} color={colors.white} />
+            <Text style={styles.questionButtonText}>질문하기</Text>
+          </Pressable>
         </View>
-      ) : null}
 
-      {!isPersonal && friendTab === 'questions' ? (
-        visibleQuestions.length > 0 ? (
-          visibleQuestions.map(question => (
-            <View key={question.id} style={styles.questionCard}>
-              <View style={styles.questionHeader}>
-                <HelpCircle size={18} color={accent} />
-                <Text style={styles.questionAuthor}>
-                  {question.asker.nickname}님의 질문
-                </Text>
-              </View>
-              <Text style={styles.questionText}>{question.content}</Text>
-              <Text style={[styles.answerCount, {color: accent}]}>
-                답변 {question.answerCount}개
-              </Text>
-            </View>
+        {friendTab === 'questions' ? (
+          visibleQuestions.length > 0 ? (
+            visibleQuestions.map(question => (
+              <QuestionCard key={question.id} question={question} />
+            ))
+          ) : (
+            <EmptyState
+              message="아직 등록된 질문이 없어요"
+              detail="먼저 친구에게 다정한 질문을 건네보세요."
+            />
+          )
+        ) : visiblePosts.length > 0 ? (
+          visiblePosts.map(post => (
+            <PostCard
+              key={post.id}
+              post={post}
+              theme={currentTheme}
+              onReaction={toggleReaction}
+            />
           ))
         ) : (
-          <EmptyState message="아직 등록된 질문이 없어요." />
-        )
-      ) : visiblePosts.length > 0 ? (
-        visiblePosts.map(post => (
-          <PostCard
-            key={post.id}
-            post={post}
-            theme={currentTheme}
-            onReaction={toggleReaction}
+          <EmptyState
+            message="첫 번째 감정 조각을 남겨보세요"
+            detail="친구들과 오늘의 마음을 가볍게 나눠보세요."
           />
-        ))
-      ) : (
-        <EmptyState message="첫 번째 감정 조각을 남겨보세요." />
-      )}
-    </ScrollView>
+        )}
+      </ScrollView>
+
+      <QuestionModal
+        visible={questionOpen}
+        onClose={() => setQuestionOpen(false)}
+      />
+    </>
   );
 }
 
-function EmptyState({message}: {message: string}) {
+function QuestionCard({
+  question,
+}: {
+  question: ReturnType<typeof useApp>['questions'][number];
+}) {
+  const [answer, setAnswer] = useState('');
+  return (
+    <View style={styles.questionCard}>
+      <View style={styles.questionHeader}>
+        <View style={styles.questionAvatar}>
+          <Text style={styles.questionAvatarText}>
+            {question.asker.nickname[0]}
+          </Text>
+        </View>
+        <View style={styles.questionAuthorBlock}>
+          <View style={styles.questionAuthorRow}>
+            <Text style={styles.questionAuthor}>{question.asker.nickname}</Text>
+            <View style={styles.qaBadge}>
+              <Text style={styles.qaText}>Q&A</Text>
+            </View>
+          </View>
+          <Text style={styles.questionDate}>6월 29일 (월)</Text>
+        </View>
+      </View>
+      <View style={styles.questionBody}>
+        <Text style={styles.questionText}>{question.content}</Text>
+        <Text style={styles.questionMeta}>🎀 받는 사람  은정 · 도윤 · 지우</Text>
+      </View>
+      <Text style={styles.answerLabel}>답변 {question.answerCount}개</Text>
+      <View style={styles.answerPreview}>
+        <View style={styles.answerAvatar}>
+          <Text style={styles.answerAvatarText}>지</Text>
+        </View>
+        <View style={styles.answerCopy}>
+          <Text style={styles.answerAuthor}>지우</Text>
+          <Text style={styles.answerText}>
+            작은 응원 한마디와 웃는 눈으로 건네는 눈빛이면 충분해 🌿
+          </Text>
+        </View>
+      </View>
+      <View style={styles.answerInputRow}>
+        <TextInput
+          value={answer}
+          onChangeText={setAnswer}
+          placeholder="질문에 대한 답변 남기기..."
+          placeholderTextColor="#B8BCB8"
+          style={styles.answerInput}
+        />
+        <Pressable accessibilityLabel="답변 보내기" style={styles.sendButton}>
+          <Send size={13} color={colors.friends.accent} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function QuestionModal({
+  visible,
+  onClose,
+}: {
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const [content, setContent] = useState('');
+  const [targets, setTargets] = useState<string[]>(['도윤', '지우']);
+  const names = ['도윤', '지우', '민서'];
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}>
+      <Pressable style={styles.modalBackdrop} onPress={onClose}>
+        <Pressable style={styles.questionSheet} onPress={() => undefined}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>❓ 친구들에게 질문 던지기</Text>
+            <Pressable accessibilityLabel="질문 작성 닫기" onPress={onClose}>
+              <X size={17} color={colors.muted} />
+            </Pressable>
+          </View>
+          <Text style={styles.sheetLabel}>질문 내용</Text>
+          <TextInput
+            value={content}
+            onChangeText={setContent}
+            multiline
+            maxLength={300}
+            textAlignVertical="top"
+            placeholder="친구들과 나누고 싶은 사소한 질문이나 생각거리를 적어보세요..."
+            placeholderTextColor="#AEB3AF"
+            style={styles.questionInput}
+          />
+          <Text style={styles.counter}>{content.length}/300</Text>
+          <Text style={styles.sheetLabel}>질문을 받을 친구 선택</Text>
+          <View style={styles.targetRow}>
+            {names.map(name => {
+              const selected = targets.includes(name);
+              return (
+                <Pressable
+                  key={name}
+                  onPress={() =>
+                    setTargets(current =>
+                      current.includes(name)
+                        ? current.filter(item => item !== name)
+                        : [...current, name],
+                    )
+                  }
+                  style={[
+                    styles.targetChip,
+                    selected && styles.targetChipSelected,
+                  ]}>
+                  {selected ? (
+                    <Check size={10} color={colors.white} />
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.targetText,
+                      selected && styles.targetTextSelected,
+                    ]}>
+                    {name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable
+            disabled={!content.trim() || targets.length === 0}
+            style={[
+              styles.sendQuestion,
+              (!content.trim() || targets.length === 0) &&
+                styles.sendQuestionDisabled,
+            ]}>
+            <Send size={13} color={colors.white} />
+            <Text style={styles.sendQuestionText}>질문 보내기</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+function CalendarOverlay({
+  period,
+  rangeStart,
+  rangeEnd,
+  year,
+  month,
+  onPeriodChange,
+  onDayChange,
+  onMonthChange,
+  onApply,
+  onClose,
+}: {
+  period: PeriodType;
+  rangeStart: string;
+  rangeEnd: string | null;
+  year: number;
+  month: number;
+  onPeriodChange: (period: PresetPeriod) => void;
+  onDayChange: (day: string) => void;
+  onMonthChange: (year: number, month: number) => void;
+  onApply: () => void;
+  onClose: () => void;
+}) {
+  const calendarDays = buildCalendarDays(year, month);
+  const recordedDays =
+    year === 2026 && month === 7
+      ? ['20', '27']
+      : [];
+
+  const moveMonth = (offset: number) => {
+    const nextDate = new Date(year, month - 1 + offset, 1);
+    onMonthChange(nextDate.getFullYear(), nextDate.getMonth() + 1);
+  };
+
+  return (
+    <View style={styles.calendarOverlay}>
+      <Pressable
+        accessibilityLabel="조회 기간 선택 닫기"
+        style={styles.calendarDismiss}
+        onPress={onClose}
+      />
+      <View style={styles.calendarCard}>
+          <View style={styles.calendarTitleRow}>
+            <CalendarDays size={15} color={colors.personal.accent} />
+            <Text style={styles.calendarTitle}>조회 기간 선택</Text>
+          </View>
+          <View style={styles.periodTabs}>
+            {(Object.keys(periodLabels) as PresetPeriod[]).map(item => (
+              <Pressable
+                key={item}
+                accessibilityRole="button"
+                accessibilityState={{selected: period === item}}
+                onPress={() => onPeriodChange(item)}
+                style={[
+                  styles.periodTab,
+                  period === item && styles.periodSelected,
+                ]}>
+                <Text
+                  style={[
+                    styles.periodText,
+                    period === item && styles.periodTextSelected,
+                  ]}>
+                  {periodLabels[item]}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.monthHeader}>
+            <Pressable
+              accessibilityLabel="이전 달"
+              onPress={() => moveMonth(-1)}
+              style={styles.monthButton}>
+              <ChevronLeft size={13} color={colors.muted} />
+            </Pressable>
+            <Text style={styles.monthText}>
+              {year}년 {month}월
+            </Text>
+            <Pressable
+              accessibilityLabel="다음 달"
+              onPress={() => moveMonth(1)}
+              style={styles.monthButton}>
+              <ChevronRight size={13} color={colors.muted} />
+            </Pressable>
+          </View>
+          <View style={styles.weekRow}>
+            {['일', '월', '화', '수', '목', '금', '토'].map(
+              (day, index) => (
+              <Text
+                key={day}
+                style={[
+                  styles.weekText,
+                  index === 0 && styles.calendarSunday,
+                  index === 6 && styles.calendarSaturday,
+                ]}>
+                {day}
+              </Text>
+              ),
+            )}
+          </View>
+          <View style={styles.calendarGrid}>
+            {calendarDays.map((day, index) => {
+              const dateKey = day
+                ? toDateKey(year, month, Number(day))
+                : '';
+              const effectiveEnd = rangeEnd ?? rangeStart;
+              const isInRange =
+                Boolean(dateKey) &&
+                dateKey >= rangeStart &&
+                dateKey <= effectiveEnd;
+              const isRangeEdge =
+                Boolean(dateKey) &&
+                (dateKey === rangeStart || dateKey === rangeEnd);
+              const recorded = recordedDays.includes(day);
+              return (
+                <Pressable
+                  key={`${day}-${index}`}
+                  disabled={!day}
+                  accessibilityRole={day ? 'button' : undefined}
+                  accessibilityLabel={day ? `${month}월 ${day}일` : undefined}
+                  accessibilityState={day ? {selected: isInRange} : undefined}
+                  onPress={() => onDayChange(day)}
+                  style={styles.calendarCell}>
+                  <View
+                    style={[
+                      styles.rangeDay,
+                      isInRange && styles.rangeDaySelected,
+                      isRangeEdge && styles.rangeEdge,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.dayText,
+                        index % 7 === 0 && styles.calendarSunday,
+                        index % 7 === 6 && styles.calendarSaturday,
+                        isInRange && styles.rangeDayText,
+                        isRangeEdge && styles.rangeEdgeText,
+                      ]}>
+                      {day}
+                    </Text>
+                    {recorded ? <Text style={styles.dayEmotion}>😊</Text> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Pressable onPress={onApply} style={styles.applyButton}>
+            <Check size={13} color={colors.white} />
+            <Text style={styles.applyText}>적용하기</Text>
+          </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function EmptyState({message, detail}: {message: string; detail: string}) {
   return (
     <View style={styles.empty}>
-      <Text style={styles.emptyEmoji}>🫧</Text>
+      <Sparkles size={24} color={colors.muted} />
       <Text style={styles.emptyText}>{message}</Text>
+      <Text style={styles.emptyDetail}>{detail}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  personalRoot: {flex: 1},
   scroll: {flex: 1},
-  content: {paddingBottom: 24},
-  intro: {
+  personalContent: {paddingTop: 10, paddingBottom: 20},
+  friendContent: {paddingTop: 9, paddingBottom: 20},
+  dateStrip: {
+    minHeight: 39,
+    marginHorizontal: 13,
+    marginBottom: 9,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 16,
+    justifyContent: 'space-between',
+    borderRadius: 9,
+    backgroundColor: 'rgba(255,255,255,0.62)',
   },
-  introIcon: {
-    width: 42,
-    height: 42,
+  dateLeft: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  dateText: {fontSize: 7, fontWeight: '700', color: colors.muted},
+  dateSummary: {
+    marginTop: 2,
+    fontSize: 9,
+    fontWeight: '900',
+    color: colors.ink,
+  },
+  representativeHint: {flexDirection: 'row', alignItems: 'center', gap: 5},
+  representativeHintText: {fontSize: 7, color: colors.muted},
+  miniEmotion: {fontSize: 11},
+  friendTabs: {
+    height: 43,
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#DDE7E2',
+  },
+  friendTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderBottomWidth: 1.5,
+    borderBottomColor: 'transparent',
+  },
+  friendTabSelected: {borderBottomColor: colors.friends.accent},
+  friendTabText: {fontSize: 10, fontWeight: '800', color: '#9EA5A1'},
+  friendTabTextSelected: {color: colors.friends.accent},
+  countBadge: {
+    minWidth: 18,
+    height: 14,
+    paddingHorizontal: 4,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.friends.soft,
+  },
+  countText: {fontSize: 7, fontWeight: '800', color: colors.friends.accent},
+  questionBanner: {
+    minHeight: 56,
+    marginHorizontal: 13,
+    marginBottom: 9,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#CFE3DA',
+    borderRadius: 10,
+    backgroundColor: '#F7FBF9',
+  },
+  bannerCopy: {flex: 1},
+  bannerGroup: {fontSize: 7, color: '#97A69F'},
+  bannerTitle: {
+    marginTop: 4,
+    fontSize: 9,
+    fontWeight: '900',
+    color: colors.ink,
+  },
+  questionButton: {
+    height: 29,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 8,
+    backgroundColor: colors.friends.accent,
+  },
+  questionButtonText: {fontSize: 8, fontWeight: '900', color: colors.white},
+  questionCard: {
+    marginHorizontal: 13,
+    marginBottom: 10,
+    padding: 12,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#E3E9E5',
+    backgroundColor: colors.white,
+  },
+  questionHeader: {flexDirection: 'row', alignItems: 'center'},
+  questionAvatar: {
+    width: 27,
+    height: 27,
     borderRadius: 14,
+    backgroundColor: colors.friends.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  introText: {marginLeft: 11},
-  title: {fontSize: 20, fontWeight: '900', color: colors.ink},
-  subtitle: {marginTop: 3, color: colors.muted, fontSize: 11},
-  segment: {
-    marginHorizontal: 18,
-    marginBottom: 16,
-    padding: 4,
-    flexDirection: 'row',
-    borderRadius: radius.md,
-    backgroundColor: '#E6ECE9',
+  questionAvatarText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: colors.friends.accent,
   },
-  segmentButton: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 9,
-    borderRadius: 12,
+  questionAuthorBlock: {marginLeft: 7},
+  questionAuthorRow: {flexDirection: 'row', alignItems: 'center', gap: 5},
+  questionAuthor: {fontSize: 9, fontWeight: '900', color: colors.ink},
+  qaBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: '#FFE9EE',
   },
-  segmentSelected: {backgroundColor: colors.white},
-  segmentText: {fontSize: 12, fontWeight: '800', color: colors.muted},
-  questionCard: {
-    marginHorizontal: 18,
-    marginBottom: 14,
-    padding: 18,
-    borderRadius: radius.lg,
+  qaText: {fontSize: 6, fontWeight: '900', color: '#E36C83'},
+  questionDate: {fontSize: 6, color: colors.muted, marginTop: 2},
+  questionBody: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: '#FCFCFA',
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: '#EFF1ED',
+  },
+  questionText: {fontSize: 9, lineHeight: 15, color: colors.ink},
+  questionMeta: {marginTop: 7, fontSize: 6, color: '#A4A6A2'},
+  answerLabel: {
+    marginTop: 10,
+    fontSize: 7,
+    fontWeight: '800',
+    color: colors.muted,
+  },
+  answerPreview: {
+    marginTop: 7,
+    padding: 9,
+    flexDirection: 'row',
+    borderRadius: 8,
+    backgroundColor: '#F7FAF8',
+  },
+  answerAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#197A8B',
+  },
+  answerAvatarText: {fontSize: 8, color: colors.white, fontWeight: '900'},
+  answerCopy: {flex: 1, marginLeft: 7},
+  answerAuthor: {fontSize: 7, fontWeight: '900', color: colors.ink},
+  answerText: {marginTop: 3, fontSize: 7, lineHeight: 12, color: '#646A66'},
+  answerInputRow: {
+    height: 31,
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E8ECE8',
+    borderRadius: 9,
+  },
+  answerInput: {flex: 1, paddingHorizontal: 10, fontSize: 8, color: colors.ink},
+  sendButton: {
+    width: 33,
+    height: 31,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 13,
+    backgroundColor: 'rgba(25,31,28,0.48)',
+  },
+  questionSheet: {
+    padding: 16,
+    borderRadius: 14,
     backgroundColor: colors.white,
   },
-  questionHeader: {flexDirection: 'row', alignItems: 'center', gap: 8},
-  questionAuthor: {fontSize: 12, fontWeight: '800', color: colors.muted},
-  questionText: {
-    marginTop: 14,
-    fontSize: 15,
-    lineHeight: 23,
-    fontWeight: '700',
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sheetTitle: {fontSize: 12, fontWeight: '900', color: colors.ink},
+  sheetLabel: {
+    marginTop: 15,
+    marginBottom: 7,
+    fontSize: 8,
+    fontWeight: '800',
+    color: colors.muted,
+  },
+  questionInput: {
+    minHeight: 100,
+    padding: 11,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E6EAE6',
+    fontSize: 9,
+    lineHeight: 15,
     color: colors.ink,
   },
-  answerCount: {fontSize: 11, fontWeight: '800', marginTop: 15},
-  empty: {
-    margin: 18,
-    padding: 32,
+  counter: {marginTop: 4, textAlign: 'right', fontSize: 6, color: colors.muted},
+  targetRow: {flexDirection: 'row', gap: 7},
+  targetChip: {
+    height: 27,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.line,
+    gap: 4,
+    borderRadius: 14,
+    backgroundColor: '#F0F3F0',
   },
-  emptyEmoji: {fontSize: 28},
-  emptyText: {fontSize: 12, color: colors.muted, marginTop: 10},
+  targetChipSelected: {backgroundColor: colors.friends.accent},
+  targetText: {fontSize: 8, fontWeight: '800', color: colors.muted},
+  targetTextSelected: {color: colors.white},
+  sendQuestion: {
+    height: 38,
+    marginTop: 15,
+    borderRadius: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.friends.accent,
+  },
+  sendQuestionDisabled: {backgroundColor: '#E9EBE8'},
+  sendQuestionText: {fontSize: 9, fontWeight: '900', color: colors.white},
+  calendarOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 30,
+    elevation: 30,
+  },
+  calendarDismiss: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'transparent',
+  },
+  calendarCard: {
+    position: 'absolute',
+    top: 7,
+    left: 34,
+    right: 34,
+    padding: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#52534F',
+    backgroundColor: colors.white,
+    shadowColor: '#302F2C',
+    shadowOffset: {width: 0, height: 6},
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 12,
+  },
+  calendarTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  calendarTitle: {fontSize: 11, fontWeight: '900', color: colors.ink},
+  periodTabs: {
+    marginTop: 12,
+    flexDirection: 'row',
+    gap: 5,
+  },
+  periodTab: {
+    flex: 1,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 7,
+    backgroundColor: '#F4F4F2',
+  },
+  periodSelected: {backgroundColor: '#E9E9E7'},
+  periodText: {fontSize: 7, fontWeight: '700', color: colors.muted},
+  periodTextSelected: {color: colors.ink, fontWeight: '800'},
+  monthHeader: {
+    height: 36,
+    marginTop: 9,
+    paddingHorizontal: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 8,
+    backgroundColor: '#F7F7F5',
+  },
+  monthButton: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthText: {fontSize: 9, fontWeight: '900', color: colors.ink},
+  weekRow: {marginTop: 9, flexDirection: 'row'},
+  weekText: {
+    width: '14.285%',
+    textAlign: 'center',
+    fontSize: 6,
+    color: colors.muted,
+  },
+  calendarGrid: {marginTop: 6, flexDirection: 'row', flexWrap: 'wrap'},
+  calendarCell: {
+    width: '14.285%',
+    height: 31,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rangeDay: {
+    width: 31,
+    height: 33,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rangeDaySelected: {
+    backgroundColor: '#FFF0E7',
+  },
+  rangeEdge: {
+    backgroundColor: colors.personal.accent,
+  },
+  dayText: {fontSize: 6, color: '#777873'},
+  calendarSunday: {color: '#F06C88'},
+  calendarSaturday: {color: '#4CA9CE'},
+  rangeDayText: {color: colors.personal.accent, fontWeight: '800'},
+  rangeEdgeText: {color: colors.white, fontWeight: '900'},
+  dayEmotion: {fontSize: 10, marginTop: 2},
+  applyButton: {
+    height: 39,
+    marginTop: 10,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: colors.personal.accent,
+  },
+  applyText: {fontSize: 9, fontWeight: '900', color: colors.white},
+  empty: {
+    margin: 13,
+    minHeight: 260,
+    padding: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 13,
+    backgroundColor: 'rgba(255,255,255,0.38)',
+  },
+  emptyText: {
+    marginTop: 12,
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#595D59',
+  },
+  emptyDetail: {marginTop: 6, fontSize: 7, color: colors.muted},
 });

@@ -1,0 +1,26 @@
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #faf6ee;
+}
+
+#root {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+@media (min-width: 641px) {
+  #root > * {
+    flex: 0 0 390px !important;
+    width: 390px;
+    max-width: 390px;
+    min-height: 100vh;
+    box-shadow: 0 0 40px rgb(65 48 34 / 12%);
+  }
+}

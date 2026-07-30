@@ -9,26 +9,43 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {ArrowRight, Camera, Hash} from 'lucide-react-native';
+import {Camera, Check, ImagePlus, Tag} from 'lucide-react-native';
 import {EMOTIONS} from '../data/mockData';
 import {useApp} from '../state/AppContext';
-import {colors, radius} from '../theme';
+import {colors} from '../theme';
 import {EmotionType} from '../types';
+
+const recommendedTags = [
+  '해피',
+  '일상',
+  '친구',
+  '퇴근',
+  '맛집',
+  '운동',
+  '여행',
+  '힐링',
+];
 
 export function WriteView() {
   const {currentTheme, selectedGroup, addPost} = useApp();
   const [emotion, setEmotion] = useState<EmotionType | null>(null);
   const [content, setContent] = useState('');
   const [tagText, setTagText] = useState('');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const isPersonal = currentTheme === 'personal';
   const accent = isPersonal
     ? colors.personal.accent
     : colors.friends.accent;
-  const tags = tagText
-    .split(/[\s,]+/)
-    .map(tag => tag.replace(/^#/, '').trim())
-    .filter(Boolean)
-    .slice(0, 8);
+  const accentBackground = {backgroundColor: accent};
+  const tags = Array.from(
+    new Set([
+      ...selectedTags,
+      ...tagText
+        .split(/[\s,]+/)
+        .map(tag => tag.replace(/^#/, '').trim())
+        .filter(Boolean),
+    ]),
+  ).slice(0, 8);
 
   const submit = () => {
     if (!emotion) {
@@ -38,6 +55,7 @@ export function WriteView() {
     setEmotion(null);
     setContent('');
     setTagText('');
+    setSelectedTags([]);
   };
 
   return (
@@ -46,15 +64,18 @@ export function WriteView() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>오늘의 마음을 모아볼까요?</Text>
-        <Text style={styles.subtitle}>
-          {isPersonal
-            ? '이 기록은 나만 볼 수 있어요.'
-            : `${selectedGroup?.name ?? '친구 그룹'}에 공유됩니다.`}
-        </Text>
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>✍ 오늘 하루 모아보기</Text>
+          <View style={[styles.themeBadge, {backgroundColor: `${accent}12`}]}>
+            <Text style={[styles.themeBadgeText, {color: accent}]}>
+              {isPersonal ? '나만의 기록' : `${selectedGroup?.name} 공유`}
+            </Text>
+          </View>
+        </View>
 
-        <Text style={styles.label}>감정 선택 · 필수</Text>
+        <Text style={styles.label}>오늘의 감정 조각 (필수)</Text>
         <View style={styles.emotions}>
           {EMOTIONS.map(item => {
             const selected = emotion === item.type;
@@ -67,8 +88,8 @@ export function WriteView() {
                 style={[
                   styles.emotion,
                   selected && {
-                    borderColor: item.color,
-                    backgroundColor: `${item.color}15`,
+                    borderColor: accent,
+                    backgroundColor: `${accent}12`,
                   },
                 ]}>
                 <Text style={styles.emotionEmoji}>{item.emoji}</Text>
@@ -76,7 +97,7 @@ export function WriteView() {
                   style={[
                     styles.emotionLabel,
                     selected && styles.selectedEmotionLabel,
-                    selected && {color: item.color},
+                    selected && {color: accent},
                   ]}>
                   {item.label}
                 </Text>
@@ -85,47 +106,97 @@ export function WriteView() {
           })}
         </View>
 
-        <Text style={styles.label}>기록</Text>
+        <Text style={styles.label}>하루 조각 (선택)</Text>
         <TextInput
           value={content}
           onChangeText={setContent}
-          placeholder="오늘 하루, 어떤 마음이 머물렀나요?"
-          placeholderTextColor="#B4ACA4"
+          placeholder="마무리되는 하루와 만난 나만의 순간이에요. 오늘의 감정이나 일을 솔직하게 적어보세요..."
+          placeholderTextColor="#B2B5B0"
           multiline
-          maxLength={1000}
+          maxLength={300}
           style={styles.textArea}
           textAlignVertical="top"
         />
-        <Text style={styles.counter}>{content.length} / 1000</Text>
+        <Text style={styles.counter}>{content.length}/300</Text>
 
-        <Pressable style={styles.photo}>
-          <Camera size={20} color={colors.muted} />
-          <Text style={styles.photoText}>사진 한 장 추가</Text>
-          <Text style={styles.comingSoon}>연동 예정</Text>
+        <View style={styles.photoHeader}>
+          <Text style={styles.label}>사진 추가 (선택, 최대 1장)</Text>
+          <Text style={styles.photoPolicy}>권한 및 파일 검증</Text>
+        </View>
+        <Pressable accessibilityLabel="감정 사진 첨부하기" style={styles.photo}>
+          <View style={styles.photoIcon}>
+            <ImagePlus size={19} color={colors.muted} />
+          </View>
+          <Text style={styles.photoText}>감정 사진 첨부하기</Text>
+          <Text style={styles.photoHint}>탭하여 사진을 선택해 주세요</Text>
         </Pressable>
 
+        <Text style={styles.label}>태그 입력 (선택)</Text>
         <View style={styles.tagInput}>
-          <Hash size={18} color={colors.muted} />
+          <Tag size={13} color={colors.muted} />
           <TextInput
             value={tagText}
             onChangeText={setTagText}
-            placeholder="태그를 띄어쓰기 또는 쉼표로 구분"
-            placeholderTextColor="#B4ACA4"
+            placeholder="태그 입력 후 Enter 또는 스페이스바"
+            placeholderTextColor="#B7BBB6"
             style={styles.tagText}
           />
+          <Text style={styles.addTag}>추가</Text>
+        </View>
+        <Text style={styles.suggestionTitle}>추천 태그</Text>
+        <View style={styles.recommendedTags}>
+          {recommendedTags.map(tag => {
+            const selected = selectedTags.includes(tag);
+            return (
+              <Pressable
+                key={tag}
+                onPress={() =>
+                  setSelectedTags(current =>
+                    current.includes(tag)
+                      ? current.filter(item => item !== tag)
+                      : [...current, tag],
+                  )
+                }
+                style={[
+                  styles.recommendedTag,
+                  selected && {
+                    borderColor: accent,
+                    backgroundColor: `${accent}10`,
+                  },
+                ]}>
+                <Text
+                  style={[
+                    styles.recommendedTagText,
+                    selected && {color: accent},
+                  ]}>
+                  #{tag}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
         <Pressable
           disabled={!emotion}
           onPress={submit}
-          style={({pressed}) => [
+          style={[
             styles.submit,
-            {backgroundColor: emotion ? accent : '#DDD7D0'},
-            pressed && emotion && styles.pressed,
+            emotion ? accentBackground : styles.submitDisabled,
           ]}>
-          <Text style={styles.submitText}>소중한 기록 모으기</Text>
-          <ArrowRight size={18} color={colors.white} />
+          <Check size={14} color={colors.white} />
+          <Text style={styles.submitText}>
+            {isPersonal ? '기록 모으기' : '친구들과 공유하기'}
+          </Text>
         </Pressable>
+
+        <View style={styles.privacy}>
+          <Camera size={11} color={colors.muted} />
+          <Text style={styles.privacyText}>
+            {isPersonal
+              ? '이 기록은 작성자만 볼 수 있어요.'
+              : '선택한 그룹의 현재 멤버에게만 공개돼요.'}
+          </Text>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -133,74 +204,132 @@ export function WriteView() {
 
 const styles = StyleSheet.create({
   flex: {flex: 1},
-  content: {padding: 20, paddingBottom: 40},
-  title: {fontSize: 21, fontWeight: '900', color: colors.ink},
-  subtitle: {marginTop: 5, color: colors.muted, fontSize: 11},
+  content: {paddingHorizontal: 13, paddingTop: 15, paddingBottom: 25},
+  titleRow: {flexDirection: 'row', alignItems: 'center'},
+  title: {fontSize: 13, fontWeight: '900', color: colors.ink},
+  themeBadge: {
+    marginLeft: 7,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  themeBadgeText: {fontSize: 7, fontWeight: '800'},
   label: {
-    marginTop: 24,
-    marginBottom: 10,
-    color: '#5E5750',
-    fontSize: 12,
+    marginTop: 15,
+    marginBottom: 8,
+    color: '#747873',
+    fontSize: 8,
     fontWeight: '800',
   },
-  emotions: {flexDirection: 'row', flexWrap: 'wrap', gap: 9},
+  emotions: {flexDirection: 'row', gap: 5},
   emotion: {
-    width: '30.5%',
-    paddingVertical: 12,
-    borderRadius: radius.md,
+    flex: 1,
+    height: 54,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: '#E3E7E2',
     backgroundColor: colors.white,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  emotionEmoji: {fontSize: 25},
-  emotionLabel: {marginTop: 5, fontSize: 11, color: colors.muted},
+  emotionEmoji: {fontSize: 18},
+  emotionLabel: {marginTop: 3, fontSize: 6, color: colors.muted},
   selectedEmotionLabel: {fontWeight: '900'},
   textArea: {
-    minHeight: 150,
-    padding: 15,
-    borderRadius: radius.md,
+    minHeight: 115,
+    padding: 12,
+    borderRadius: 9,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: '#E2E6E1',
     backgroundColor: colors.white,
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 9,
+    lineHeight: 15,
     color: colors.ink,
   },
-  counter: {textAlign: 'right', color: colors.muted, fontSize: 10, marginTop: 5},
+  counter: {
+    alignSelf: 'flex-end',
+    marginTop: -16,
+    marginRight: 8,
+    marginBottom: 5,
+    fontSize: 6,
+    color: colors.muted,
+  },
+  photoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  photoPolicy: {marginTop: 15, fontSize: 6, color: colors.muted},
   photo: {
-    marginTop: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 14,
-    borderRadius: radius.md,
-    backgroundColor: colors.white,
+    height: 76,
+    borderRadius: 9,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderStyle: 'dashed',
+    borderColor: '#D6DCD7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.45)',
   },
-  photoText: {fontSize: 12, fontWeight: '700', color: colors.ink},
-  comingSoon: {marginLeft: 'auto', fontSize: 9, color: colors.muted},
+  photoIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F2F4F1',
+  },
+  photoText: {
+    marginTop: 5,
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#767A76',
+  },
+  photoHint: {marginTop: 3, fontSize: 6, color: '#ACB0AC'},
   tagInput: {
-    marginTop: 12,
+    height: 35,
+    paddingHorizontal: 9,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    borderRadius: radius.md,
+    borderRadius: 8,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: '#E2E6E1',
   },
-  tagText: {flex: 1, height: 48, marginLeft: 7, color: colors.ink, fontSize: 12},
+  tagText: {flex: 1, marginLeft: 6, fontSize: 8, color: colors.ink},
+  addTag: {fontSize: 8, fontWeight: '800', color: colors.ink},
+  suggestionTitle: {marginTop: 8, fontSize: 7, color: colors.muted},
+  recommendedTags: {
+    marginTop: 6,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  recommendedTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#EAEBE8',
+    backgroundColor: 'rgba(255,255,255,0.7)',
+  },
+  recommendedTagText: {fontSize: 6, color: '#858985'},
   submit: {
-    height: 52,
-    marginTop: 22,
-    borderRadius: radius.md,
+    height: 40,
+    marginTop: 18,
+    borderRadius: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 5,
   },
-  submitText: {fontSize: 13, fontWeight: '900', color: colors.white},
-  pressed: {opacity: 0.8, transform: [{scale: 0.99}]},
+  submitDisabled: {backgroundColor: '#E3E4E0'},
+  submitText: {fontSize: 9, fontWeight: '900', color: colors.white},
+  privacy: {
+    marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  privacyText: {fontSize: 6, color: colors.muted},
 });
