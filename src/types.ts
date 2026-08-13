@@ -36,6 +36,7 @@ export interface Post {
   content?: string;
   tags: string[];
   createdAt: string;
+  recordDate?: string;
   type: 'personal' | 'friend_emotion' | 'friend_post';
   groupId?: string;
   reactions: Record<ReactionType, string[]>;

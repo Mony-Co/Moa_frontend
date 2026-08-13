@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Modal,
   Pressable,
@@ -19,19 +19,24 @@ import {
   X,
 } from 'lucide-react-native';
 import {PostCard} from '../components/PostCard';
+import {fetchPersonalFeed} from '../services/personalFeed';
 import {useApp} from '../state/AppContext';
 import {colors} from '../theme';
+import {Post} from '../types';
 
 type PresetPeriod = 'today' | 'week' | 'month';
 type PeriodType = PresetPeriod | 'custom';
+type PersonalFeedStatus = 'loading' | 'ready' | 'error';
 
 const periodLabels: Record<PresetPeriod, string> = {
   today: '오늘',
   week: '최근 7일',
   month: '이번 달',
 };
-const DEFAULT_RANGE_START = '2026-07-20';
-const DEFAULT_RANGE_END = '2026-07-31';
+interface DateRange {
+  start: string;
+  end: string;
+}
 
 function buildCalendarDays(year: number, month: number) {
   const firstWeekday = new Date(year, month - 1, 1).getDay();
@@ -50,6 +55,21 @@ function toDateKey(year: number, month: number, day: number) {
     2,
     '0',
   )}`;
+}
+
+function getInitialDateRange(now = new Date()): DateRange {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(end);
+  start.setDate(end.getDate() - 6);
+
+  return {
+    start: toDateKey(
+      start.getFullYear(),
+      start.getMonth() + 1,
+      start.getDate(),
+    ),
+    end: toDateKey(end.getFullYear(), end.getMonth() + 1, end.getDate()),
+  };
 }
 
 function formatRangeSummary(start: string, end: string) {
@@ -81,25 +101,56 @@ export function FeedView({
   calendarOpen?: boolean;
   onCalendarOpenChange: (open: boolean) => void;
 }) {
-  const {
-    currentTheme,
-    selectedGroup,
-    posts,
-    questions,
-    toggleReaction,
-  } = useApp();
+  const {currentTheme, selectedGroup, posts, questions, toggleReaction} =
+    useApp();
+  const [initialRange] = useState(getInitialDateRange);
   const [friendTab, setFriendTab] = useState<'feed' | 'questions'>('feed');
   const [questionOpen, setQuestionOpen] = useState(false);
-  const [period, setPeriod] = useState<PeriodType>('custom');
-  const [rangeStart, setRangeStart] = useState(DEFAULT_RANGE_START);
-  const [rangeEnd, setRangeEnd] = useState(DEFAULT_RANGE_END);
-  const [draftPeriod, setDraftPeriod] = useState<PeriodType>('custom');
-  const [draftStart, setDraftStart] = useState(DEFAULT_RANGE_START);
-  const [draftEnd, setDraftEnd] = useState<string | null>(DEFAULT_RANGE_END);
-  const [draftYear, setDraftYear] = useState(2026);
-  const [draftMonth, setDraftMonth] = useState(7);
+  const [personalPosts, setPersonalPosts] = useState<Post[]>([]);
+  const [personalFeedStatus, setPersonalFeedStatus] =
+    useState<PersonalFeedStatus>('loading');
+  const [personalFeedError, setPersonalFeedError] = useState<string | null>(
+    null,
+  );
+  const [period, setPeriod] = useState<PeriodType>('week');
+  const [rangeStart, setRangeStart] = useState(initialRange.start);
+  const [rangeEnd, setRangeEnd] = useState(initialRange.end);
+  const [draftPeriod, setDraftPeriod] = useState<PeriodType>('week');
+  const [draftStart, setDraftStart] = useState(initialRange.start);
+  const [draftEnd, setDraftEnd] = useState<string | null>(initialRange.end);
+  const [draftYear, setDraftYear] = useState(
+    () => parseDateKey(initialRange.start).year,
+  );
+  const [draftMonth, setDraftMonth] = useState(
+    () => parseDateKey(initialRange.start).month,
+  );
   const isPersonal = currentTheme === 'personal';
   const periodSummary = formatRangeSummary(rangeStart, rangeEnd);
+
+  const loadPersonalFeed = useCallback(async () => {
+    setPersonalFeedStatus('loading');
+    setPersonalFeedError(null);
+
+    try {
+      const nextPosts = await fetchPersonalFeed(rangeStart, rangeEnd);
+      setPersonalPosts(nextPosts);
+      setPersonalFeedStatus('ready');
+    } catch (error) {
+      setPersonalFeedStatus('error');
+      setPersonalFeedError(
+        error instanceof Error
+          ? error.message
+          : '개인 피드를 불러오지 못했습니다.',
+      );
+    }
+  }, [rangeEnd, rangeStart]);
+
+  useEffect(() => {
+    if (!isPersonal) {
+      return;
+    }
+    loadPersonalFeed();
+  }, [isPersonal, loadPersonalFeed]);
 
   useEffect(() => {
     if (!calendarOpen) {
@@ -114,7 +165,7 @@ export function FeedView({
   }, [calendarOpen, period, rangeEnd, rangeStart]);
 
   const selectPreset = (nextPeriod: PresetPeriod) => {
-    const today = new Date(2026, 6, 30);
+    const today = new Date();
     let start = new Date(today);
     let end = new Date(today);
     if (nextPeriod === 'week') {
@@ -153,19 +204,17 @@ export function FeedView({
 
   const visiblePosts = useMemo(
     () =>
-      posts.filter(post =>
+      (isPersonal ? personalPosts : posts).filter(post =>
         isPersonal
           ? post.type === 'personal' &&
-            matchesDateRange(post.createdAt, rangeStart, rangeEnd)
+            matchesDateRange(
+              post.recordDate ?? post.createdAt,
+              rangeStart,
+              rangeEnd,
+            )
           : post.groupId === selectedGroup?.id && post.type !== 'personal',
       ),
-    [
-      isPersonal,
-      posts,
-      rangeEnd,
-      rangeStart,
-      selectedGroup?.id,
-    ],
+    [isPersonal, personalPosts, posts, rangeEnd, rangeStart, selectedGroup?.id],
   );
   const visibleQuestions = questions.filter(
     question => question.groupId === selectedGroup?.id,
@@ -183,7 +232,11 @@ export function FeedView({
               <CalendarDays size={14} color={colors.personal.accent} />
               <View>
                 <Text style={styles.dateText}>조회 기간</Text>
-                <Text style={styles.dateSummary}>{periodSummary}</Text>
+                <Text
+                  testID="personal-date-range-summary"
+                  style={styles.dateSummary}>
+                  {periodSummary}
+                </Text>
               </View>
             </View>
             <View style={styles.representativeHint}>
@@ -195,7 +248,14 @@ export function FeedView({
             </View>
           </View>
 
-          {visiblePosts.length > 0 ? (
+          {personalFeedStatus === 'loading' ? (
+            <PersonalFeedLoading />
+          ) : personalFeedStatus === 'error' ? (
+            <PersonalFeedLoadError
+              message={personalFeedError}
+              onRetry={loadPersonalFeed}
+            />
+          ) : visiblePosts.length > 0 ? (
             visiblePosts.map(post => (
               <PostCard
                 key={post.id}
@@ -360,7 +420,7 @@ function QuestionCard({
       </View>
       <View style={styles.questionBody}>
         <Text style={styles.questionText}>{question.content}</Text>
-        <Text style={styles.questionMeta}>🎀 받는 사람  은정 · 도윤 · 지우</Text>
+        <Text style={styles.questionMeta}>🎀 받는 사람 은정 · 도윤 · 지우</Text>
       </View>
       <Text style={styles.answerLabel}>답변 {question.answerCount}개</Text>
       <View style={styles.answerPreview}>
@@ -444,9 +504,7 @@ function QuestionModal({
                     styles.targetChip,
                     selected && styles.targetChipSelected,
                   ]}>
-                  {selected ? (
-                    <Check size={10} color={colors.white} />
-                  ) : null}
+                  {selected ? <Check size={10} color={colors.white} /> : null}
                   <Text
                     style={[
                       styles.targetText,
@@ -498,10 +556,7 @@ function CalendarOverlay({
   onClose: () => void;
 }) {
   const calendarDays = buildCalendarDays(year, month);
-  const recordedDays =
-    year === 2026 && month === 7
-      ? ['20', '27']
-      : [];
+  const recordedDays = year === 2026 && month === 7 ? ['20', '27'] : [];
 
   const moveMonth = (offset: number) => {
     const nextDate = new Date(year, month - 1 + offset, 1);
@@ -516,112 +571,119 @@ function CalendarOverlay({
         onPress={onClose}
       />
       <View style={styles.calendarCard}>
-          <View style={styles.calendarTitleRow}>
-            <CalendarDays size={15} color={colors.personal.accent} />
-            <Text style={styles.calendarTitle}>조회 기간 선택</Text>
-          </View>
-          <View style={styles.periodTabs}>
-            {(Object.keys(periodLabels) as PresetPeriod[]).map(item => (
-              <Pressable
-                key={item}
-                accessibilityRole="button"
-                accessibilityState={{selected: period === item}}
-                onPress={() => onPeriodChange(item)}
-                style={[
-                  styles.periodTab,
-                  period === item && styles.periodSelected,
-                ]}>
-                <Text
-                  style={[
-                    styles.periodText,
-                    period === item && styles.periodTextSelected,
-                  ]}>
-                  {periodLabels[item]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={styles.monthHeader}>
+        <View style={styles.calendarTitleRow}>
+          <CalendarDays size={15} color={colors.personal.accent} />
+          <Text style={styles.calendarTitle}>조회 기간 선택</Text>
+        </View>
+        <View style={styles.periodTabs}>
+          {(Object.keys(periodLabels) as PresetPeriod[]).map(item => (
             <Pressable
-              accessibilityLabel="이전 달"
-              onPress={() => moveMonth(-1)}
-              style={styles.monthButton}>
-              <ChevronLeft size={13} color={colors.muted} />
-            </Pressable>
-            <Text style={styles.monthText}>
-              {year}년 {month}월
-            </Text>
-            <Pressable
-              accessibilityLabel="다음 달"
-              onPress={() => moveMonth(1)}
-              style={styles.monthButton}>
-              <ChevronRight size={13} color={colors.muted} />
-            </Pressable>
-          </View>
-          <View style={styles.weekRow}>
-            {['일', '월', '화', '수', '목', '금', '토'].map(
-              (day, index) => (
+              key={item}
+              accessibilityRole="button"
+              accessibilityState={{selected: period === item}}
+              onPress={() => onPeriodChange(item)}
+              style={[
+                styles.periodTab,
+                period === item && styles.periodSelected,
+              ]}>
               <Text
-                key={day}
                 style={[
-                  styles.weekText,
-                  index === 0 && styles.calendarSunday,
-                  index === 6 && styles.calendarSaturday,
+                  styles.periodText,
+                  period === item && styles.periodTextSelected,
                 ]}>
-                {day}
+                {periodLabels[item]}
               </Text>
-              ),
-            )}
-          </View>
-          <View style={styles.calendarGrid}>
-            {calendarDays.map((day, index) => {
-              const dateKey = day
-                ? toDateKey(year, month, Number(day))
-                : '';
-              const effectiveEnd = rangeEnd ?? rangeStart;
-              const isInRange =
-                Boolean(dateKey) &&
-                dateKey >= rangeStart &&
-                dateKey <= effectiveEnd;
-              const isRangeEdge =
-                Boolean(dateKey) &&
-                (dateKey === rangeStart || dateKey === rangeEnd);
-              const recorded = recordedDays.includes(day);
-              return (
-                <Pressable
-                  key={`${day}-${index}`}
-                  disabled={!day}
-                  accessibilityRole={day ? 'button' : undefined}
-                  accessibilityLabel={day ? `${month}월 ${day}일` : undefined}
-                  accessibilityState={day ? {selected: isInRange} : undefined}
-                  onPress={() => onDayChange(day)}
-                  style={styles.calendarCell}>
-                  <View
-                    style={[
-                      styles.rangeDay,
-                      isInRange && styles.rangeDaySelected,
-                      isRangeEdge && styles.rangeEdge,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.dayText,
-                        index % 7 === 0 && styles.calendarSunday,
-                        index % 7 === 6 && styles.calendarSaturday,
-                        isInRange && styles.rangeDayText,
-                        isRangeEdge && styles.rangeEdgeText,
-                      ]}>
-                      {day}
-                    </Text>
-                    {recorded ? <Text style={styles.dayEmotion}>😊</Text> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Pressable onPress={onApply} style={styles.applyButton}>
-            <Check size={13} color={colors.white} />
-            <Text style={styles.applyText}>적용하기</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.monthHeader}>
+          <Pressable
+            accessibilityLabel="이전 달"
+            onPress={() => moveMonth(-1)}
+            style={styles.monthButton}>
+            <ChevronLeft size={13} color={colors.muted} />
           </Pressable>
+          <Text style={styles.monthText}>
+            {year}년 {month}월
+          </Text>
+          <Pressable
+            accessibilityLabel="다음 달"
+            onPress={() => moveMonth(1)}
+            style={styles.monthButton}>
+            <ChevronRight size={13} color={colors.muted} />
+          </Pressable>
+        </View>
+        <View style={styles.weekRow}>
+          {['일', '월', '화', '수', '목', '금', '토'].map((day, index) => (
+            <Text
+              key={day}
+              style={[
+                styles.weekText,
+                index === 0 && styles.calendarSunday,
+                index === 6 && styles.calendarSaturday,
+              ]}>
+              {day}
+            </Text>
+          ))}
+        </View>
+        <View style={styles.calendarGrid}>
+          {calendarDays.map((day, index) => {
+            const dateKey = day ? toDateKey(year, month, Number(day)) : '';
+            const effectiveEnd = rangeEnd ?? rangeStart;
+            const isInRange =
+              Boolean(dateKey) &&
+              dateKey >= rangeStart &&
+              dateKey <= effectiveEnd;
+            const isRangeStart = dateKey === rangeStart;
+            const isRangeEnd = dateKey === effectiveEnd;
+            const isRangeEdge = isRangeStart || isRangeEnd;
+            const isSingleDayRange = isRangeStart && isRangeEnd;
+            const isWeekStart = index % 7 === 0;
+            const isWeekEnd = index % 7 === 6;
+            const recorded = recordedDays.includes(day);
+            return (
+              <Pressable
+                key={`${day}-${index}`}
+                disabled={!day}
+                accessibilityRole={day ? 'button' : undefined}
+                accessibilityLabel={day ? `${month}월 ${day}일` : undefined}
+                accessibilityState={day ? {selected: isInRange} : undefined}
+                onPress={() => onDayChange(day)}
+                style={styles.calendarCell}>
+                {isInRange && !isSingleDayRange ? (
+                  <View
+                    testID={`date-range-track-${dateKey}`}
+                    style={[
+                      styles.rangeTrack,
+                      (isRangeStart || isWeekStart) && styles.rangeTrackStart,
+                      (isRangeEnd || isWeekEnd) && styles.rangeTrackEnd,
+                      isRangeStart && styles.rangeTrackFromMiddle,
+                      isRangeEnd && styles.rangeTrackToMiddle,
+                    ]}
+                  />
+                ) : null}
+                <View
+                  style={[styles.rangeDay, isRangeEdge && styles.rangeEdge]}>
+                  <Text
+                    style={[
+                      styles.dayText,
+                      index % 7 === 0 && styles.calendarSunday,
+                      index % 7 === 6 && styles.calendarSaturday,
+                      isInRange && styles.rangeDayText,
+                      isRangeEdge && styles.rangeEdgeText,
+                    ]}>
+                    {day}
+                  </Text>
+                  {recorded ? <Text style={styles.dayEmotion}>😊</Text> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Pressable onPress={onApply} style={styles.applyButton}>
+          <Check size={13} color={colors.white} />
+          <Text style={styles.applyText}>적용하기</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -633,6 +695,38 @@ function EmptyState({message, detail}: {message: string; detail: string}) {
       <Sparkles size={24} color={colors.muted} />
       <Text style={styles.emptyText}>{message}</Text>
       <Text style={styles.emptyDetail}>{detail}</Text>
+    </View>
+  );
+}
+
+function PersonalFeedLoading() {
+  return (
+    <View style={styles.empty}>
+      <Text style={styles.emptyText}>개인 기록을 불러오는 중이에요</Text>
+    </View>
+  );
+}
+
+function PersonalFeedLoadError({
+  message,
+  onRetry,
+}: {
+  message: string | null;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={styles.empty}>
+      <Text style={styles.emptyText}>개인 기록을 불러오지 못했어요</Text>
+      <Text style={styles.emptyDetail}>
+        {message ?? '네트워크 연결을 확인한 뒤 다시 시도해주세요.'}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="개인 피드 다시 불러오기"
+        onPress={onRetry}
+        style={styles.retryButton}>
+        <Text style={styles.retryButtonText}>다시 시도</Text>
+      </Pressable>
     </View>
   );
 }
@@ -800,7 +894,12 @@ const styles = StyleSheet.create({
     borderColor: '#E8ECE8',
     borderRadius: 9,
   },
-  answerInput: {flex: 1, paddingHorizontal: 10, fontSize: 8, color: colors.ink},
+  answerInput: {
+    flex: 1,
+    paddingHorizontal: 10,
+    fontSize: 8,
+    color: colors.ink,
+  },
   sendButton: {
     width: 33,
     height: 31,
@@ -841,7 +940,12 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     color: colors.ink,
   },
-  counter: {marginTop: 4, textAlign: 'right', fontSize: 6, color: colors.muted},
+  counter: {
+    marginTop: 4,
+    textAlign: 'right',
+    fontSize: 6,
+    color: colors.muted,
+  },
   targetRow: {flexDirection: 'row', gap: 7},
   targetChip: {
     height: 27,
@@ -949,15 +1053,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  rangeTrack: {
+    position: 'absolute',
+    top: 4,
+    right: 0,
+    bottom: 4,
+    left: 0,
+    backgroundColor: '#FFF0E7',
+  },
+  rangeTrackStart: {
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+  },
+  rangeTrackEnd: {
+    borderTopRightRadius: 12,
+    borderBottomRightRadius: 12,
+  },
+  rangeTrackFromMiddle: {left: '50%'},
+  rangeTrackToMiddle: {right: '50%'},
   rangeDay: {
     width: 31,
-    height: 33,
-    borderRadius: 8,
+    height: 31,
+    zIndex: 1,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  rangeDaySelected: {
-    backgroundColor: '#FFF0E7',
   },
   rangeEdge: {
     backgroundColor: colors.personal.accent,
@@ -995,4 +1115,14 @@ const styles = StyleSheet.create({
     color: '#595D59',
   },
   emptyDetail: {marginTop: 6, fontSize: 7, color: colors.muted},
+  retryButton: {
+    height: 31,
+    marginTop: 13,
+    paddingHorizontal: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: colors.personal.accent,
+  },
+  retryButtonText: {fontSize: 8, fontWeight: '900', color: colors.white},
 });

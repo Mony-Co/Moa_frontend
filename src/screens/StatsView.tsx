@@ -1,23 +1,79 @@
-import React from 'react';
-import {ScrollView, StyleSheet, Text, View} from 'react-native';
-import {CalendarDays, TrendingUp} from 'lucide-react-native';
+import React, {useMemo, useState} from 'react';
+import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+} from 'lucide-react-native';
 import {colors} from '../theme';
 
-const days = Array.from({length: 35}, (_, index) =>
-  index < 1 || index > 30 ? '' : String(index),
-);
-const emotionByDay: Record<string, string> = {
-  '22': '😌',
-  '23': '😊',
-  '24': '😢',
-  '25': '😌',
-  '26': '🥱',
-  '27': '😊',
-  '28': '😌',
-  '29': '🥺',
-};
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const RECENT_EMOTIONS = ['😊', '😢', '😌', '🥱', '😌', '😊', '😌'];
+
+function toDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
+    2,
+    '0',
+  )}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function getRecentDates(today: Date) {
+  return Array.from({length: 7}, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (6 - index));
+    return date;
+  });
+}
+
+function buildCalendarDays(year: number, month: number) {
+  const firstWeekday = new Date(year, month - 1, 1).getDay();
+  const lastDate = new Date(year, month, 0).getDate();
+  const days = Array.from({length: firstWeekday + lastDate}, (_, index) =>
+    index < firstWeekday ? '' : String(index - firstWeekday + 1),
+  );
+  while (days.length % 7 !== 0) {
+    days.push('');
+  }
+  return days;
+}
+
+function formatShortDate(date: Date) {
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
 
 export function StatsView() {
+  const [today] = useState(() => new Date());
+  const [calendarDate, setCalendarDate] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), 1),
+  );
+  const recentDates = useMemo(() => getRecentDates(today), [today]);
+  const recentStart = recentDates[0];
+  const recentEnd = recentDates[recentDates.length - 1];
+  const calendarYear = calendarDate.getFullYear();
+  const calendarMonth = calendarDate.getMonth() + 1;
+  const calendarDays = useMemo(
+    () => buildCalendarDays(calendarYear, calendarMonth),
+    [calendarMonth, calendarYear],
+  );
+  const emotionByDate = useMemo(
+    () =>
+      Object.fromEntries(
+        recentDates.map((date, index) => [
+          toDateKey(date),
+          RECENT_EMOTIONS[index],
+        ]),
+      ),
+    [recentDates],
+  );
+
+  const moveMonth = (offset: number) => {
+    setCalendarDate(
+      current =>
+        new Date(current.getFullYear(), current.getMonth() + offset, 1),
+    );
+  };
+
   return (
     <ScrollView
       contentContainerStyle={styles.content}
@@ -28,18 +84,41 @@ export function StatsView() {
             <CalendarDays size={14} color={colors.personal.accent} />
             <Text style={styles.cardTitle}>월별 감정 캘린더</Text>
           </View>
-          <Text style={styles.month}>2026년 6월</Text>
+          <View style={styles.monthNavigation}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="이전 달 보기"
+              onPress={() => moveMonth(-1)}
+              style={styles.monthButton}>
+              <ChevronLeft size={13} color={colors.muted} />
+            </Pressable>
+            <Text testID="stats-calendar-month" style={styles.month}>
+              {calendarYear}년 {calendarMonth}월
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="다음 달 보기"
+              onPress={() => moveMonth(1)}
+              style={styles.monthButton}>
+              <ChevronRight size={13} color={colors.muted} />
+            </Pressable>
+          </View>
         </View>
         <View style={styles.weekRow}>
-          {['일', '월', '화', '수', '목', '금', '토'].map(day => (
+          {WEEKDAYS.map(day => (
             <Text key={day} style={styles.weekLabel}>
               {day}
             </Text>
           ))}
         </View>
         <View style={styles.grid}>
-          {days.map((day, index) => {
-            const selected = day === '27';
+          {calendarDays.map((day, index) => {
+            const dateKey = day
+              ? toDateKey(
+                  new Date(calendarYear, calendarMonth - 1, Number(day)),
+                )
+              : '';
+            const selected = dateKey === toDateKey(recentEnd);
             return (
               <View key={`${day}-${index}`} style={styles.cell}>
                 <View style={selected && styles.selectedCell}>
@@ -51,9 +130,9 @@ export function StatsView() {
                     ]}>
                     {day}
                   </Text>
-                  {emotionByDay[day] ? (
+                  {emotionByDate[dateKey] ? (
                     <Text style={styles.calendarEmotion}>
-                      {emotionByDay[day]}
+                      {emotionByDate[dateKey]}
                     </Text>
                   ) : null}
                 </View>
@@ -67,13 +146,15 @@ export function StatsView() {
         <View style={styles.cardHeader}>
           <View style={styles.cardTitleRow}>
             <TrendingUp size={14} color={colors.personal.accent} />
-            <Text style={styles.cardTitle}>이번 주 감정 흐름 분석</Text>
+            <Text style={styles.cardTitle}>최근 7일 감정 흐름</Text>
           </View>
           <View style={styles.periodBadge}>
-            <Text style={styles.periodBadgeText}>6월 22일 - 6월 28일</Text>
+            <Text style={styles.periodBadgeText}>
+              {formatShortDate(recentStart)} - {formatShortDate(recentEnd)}
+            </Text>
           </View>
         </View>
-        <Text style={styles.chartSubtitle}>기록 횟수와 대표 감정의 흐름</Text>
+        <Text style={styles.chartSubtitle}>날짜별 대표 감정의 흐름</Text>
         <View style={styles.chart}>
           <View style={styles.chartCanvas}>
             {[styles.gridOne, styles.gridTwo, styles.gridThree].map(
@@ -89,6 +170,7 @@ export function StatsView() {
             <View style={[styles.lineSegment, styles.lineThree]} />
             <View style={[styles.lineSegment, styles.lineFour]} />
             <View style={[styles.lineSegment, styles.lineFive]} />
+            <View style={[styles.lineSegment, styles.lineSix]} />
             {[
               styles.pointOne,
               styles.pointTwo,
@@ -96,6 +178,7 @@ export function StatsView() {
               styles.pointFour,
               styles.pointFive,
               styles.pointSix,
+              styles.pointSeven,
             ].map((pointStyle, index) => (
               <View
                 key={`point-${index}`}
@@ -104,22 +187,24 @@ export function StatsView() {
             ))}
           </View>
           <View style={styles.chartEmotions}>
-            {['😊', '😢', '😌', '🥱', '😌', '😊'].map((emotion, index) => (
+            {RECENT_EMOTIONS.map((emotion, index) => (
               <Text key={`${emotion}-${index}`} style={styles.chartEmotion}>
                 {emotion}
               </Text>
             ))}
           </View>
           <View style={styles.chartLabels}>
-            {['월', '화', '수', '목', '금', '토', '일'].map(day => (
-              <Text key={day} style={styles.chartLabel}>
-                {day}
+            {recentDates.map(date => (
+              <Text key={toDateKey(date)} style={styles.chartLabel}>
+                {WEEKDAYS[date.getDay()]}
               </Text>
             ))}
           </View>
         </View>
         <View style={styles.summary}>
-          <Text style={styles.summaryTitle}>이번 주에는 평온한 날이 가장 많았어요</Text>
+          <Text style={styles.summaryTitle}>
+            최근 7일에는 평온한 날이 가장 많았어요
+          </Text>
           <Text style={styles.summaryText}>
             마지막 기록이 같은 수라면 가장 최근에 남긴 감정을 대표로 표시해요.
           </Text>
@@ -153,6 +238,14 @@ const styles = StyleSheet.create({
   },
   cardTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
   cardTitle: {fontSize: 10, fontWeight: '900', color: colors.ink},
+  monthNavigation: {flexDirection: 'row', alignItems: 'center', gap: 2},
+  monthButton: {
+    width: 27,
+    height: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
   month: {fontSize: 8, fontWeight: '800', color: '#666762'},
   weekRow: {marginTop: 15, flexDirection: 'row'},
   weekLabel: {
@@ -244,10 +337,16 @@ const styles = StyleSheet.create({
     transform: [{rotate: '15deg'}],
   },
   lineFive: {
-    left: '76%',
+    left: '65%',
     top: 63,
-    width: '19%',
+    width: '18%',
     transform: [{rotate: '6deg'}],
+  },
+  lineSix: {
+    left: '81%',
+    top: 66,
+    width: '18%',
+    transform: [{rotate: '-22deg'}],
   },
   chartPoint: {
     position: 'absolute',
@@ -259,11 +358,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.personal.background,
   },
   pointOne: {left: '3%', top: 33},
-  pointTwo: {left: '20%', top: 77},
-  pointThree: {left: '38%', top: 34},
-  pointFour: {left: '57%', top: 45},
-  pointFive: {left: '75%', top: 59},
-  pointSix: {right: '3%', top: 65},
+  pointTwo: {left: '17%', top: 77},
+  pointThree: {left: '33%', top: 34},
+  pointFour: {left: '49%', top: 45},
+  pointFive: {left: '65%', top: 59},
+  pointSix: {left: '81%', top: 62},
+  pointSeven: {right: '3%', top: 42},
   chartEmotions: {
     position: 'absolute',
     top: 23,

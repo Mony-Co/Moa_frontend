@@ -97,19 +97,22 @@ export function MainScreen() {
           ) : null}
         </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="달력 보기"
-          onPress={() => {
-            setActiveTab('feed');
-            if (isPersonal) {
-              setPersonalCalendarOpen(true);
-            }
-          }}
-          style={styles.calendarButton}>
-          <CalendarDays size={20} color="#45534D" />
-          <View style={[styles.noticeDot, {backgroundColor: palette.accent}]} />
-        </Pressable>
+        {activeTab !== 'stats' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="달력 보기"
+            onPress={() => {
+              setActiveTab('feed');
+              if (isPersonal) {
+                setPersonalCalendarOpen(true);
+              }
+            }}
+            style={styles.calendarButton}>
+            <CalendarDays size={20} color="#45534D" />
+          </Pressable>
+        ) : (
+          <View style={styles.headerRightPlaceholder} />
+        )}
       </View>
 
       <View style={styles.body}>
@@ -406,16 +409,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
-  noticeDot: {
-    position: 'absolute',
-    right: 0,
-    top: 6,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    borderWidth: 1,
-    borderColor: colors.white,
-  },
+  headerRightPlaceholder: {width: 40, height: 40},
   body: {flex: 1},
   bottomNav: {
     height: 66,
