@@ -1,10 +1,5 @@
 import {API_BASE_URL} from '../config/api';
 
-interface ApiEnvelope<T> {
-  data: T;
-  timestamp: string;
-}
-
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   accessToken?: string;
@@ -18,6 +13,10 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+function isApiPayload(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
 export async function apiRequest<T>(
@@ -36,14 +35,52 @@ export async function apiRequest<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
-  const payload = await response.json();
+  const responseText = await response.text();
+  const contentType = response.headers.get('content-type') ?? '';
+  let payload: Record<string, unknown> = {};
+
+  if (responseText) {
+    if (!contentType.includes('application/json')) {
+      const preview = responseText.replace(/\s+/g, ' ').slice(0, 160);
+      throw new ApiError(
+        response.status,
+        'NON_JSON_RESPONSE',
+        `서버가 JSON이 아닌 응답을 반환했습니다. (${preview})`,
+      );
+    }
+
+    try {
+      const parsedPayload: unknown = JSON.parse(responseText);
+      if (!isApiPayload(parsedPayload)) {
+        throw new Error('Response payload is not an object');
+      }
+      payload = parsedPayload;
+    } catch {
+      throw new ApiError(
+        response.status,
+        'INVALID_JSON_RESPONSE',
+        '서버 응답 JSON을 해석하지 못했습니다.',
+      );
+    }
+  }
+
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      payload.code ?? 'UNKNOWN_ERROR',
-      payload.message ?? '요청을 처리하지 못했습니다.',
+      typeof payload.code === 'string' ? payload.code : 'UNKNOWN_ERROR',
+      typeof payload.message === 'string'
+        ? payload.message
+        : `서버 오류 (${response.status})`,
     );
   }
 
-  return (payload as ApiEnvelope<T>).data;
+  if (!('data' in payload)) {
+    throw new ApiError(
+      response.status,
+      'INVALID_RESPONSE',
+      '서버 응답 형식이 올바르지 않습니다.',
+    );
+  }
+
+  return payload.data as T;
 }

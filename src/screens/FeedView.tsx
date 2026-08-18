@@ -265,10 +265,7 @@ export function FeedView({
               />
             ))
           ) : (
-            <EmptyState
-              message="해당 날짜에 작성한 감정 조각이 없어요"
-              detail="다른 날짜를 선택하거나 새로운 기록을 남겨보세요."
-            />
+            <PersonalFeedNoResults />
           )}
         </ScrollView>
         {calendarOpen ? (
@@ -703,6 +700,14 @@ function PersonalFeedLoading() {
   return (
     <View style={styles.empty}>
       <Text style={styles.emptyText}>개인 기록을 불러오는 중이에요</Text>
+    </View>
+  );
+}
+
+function PersonalFeedNoResults() {
+  return (
+    <View style={styles.empty}>
+      <Text style={styles.emptyText}>개인 기록을 불러오지 못했어요.</Text>
     </View>
   );
 }
