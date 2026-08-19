@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#E1E9E5',
+    borderColor: '#E5F0E2',
     backgroundColor: colors.white,
   },
   cardTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 6},

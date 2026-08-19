@@ -1,0 +1,77 @@
+import React from 'react';
+import {Text, View} from 'react-native';
+import {fireEvent, render} from '@testing-library/react-native';
+import {PostCard} from '../src/components/PostCard';
+import {AppProvider, useApp} from '../src/state/AppContext';
+import {Post} from '../src/types';
+
+const tiredPost: Post = {
+  id: 'personal-tired',
+  author: {id: 'user_me', nickname: '은정'},
+  emotion: 'tired',
+  content: '마감 때문에 피곤한 하루였어요.',
+  tags: ['마감'],
+  createdAt: '2026-08-19T09:00:00+09:00',
+  recordDate: '2026-08-19',
+  type: 'personal',
+  reactions: {like: [], support: [], hug: []},
+};
+
+const joyPost: Post = {
+  ...tiredPost,
+  id: 'personal-joy',
+  emotion: 'joy',
+  content: '마감을 끝내서 기쁜 하루였어요.',
+};
+
+function RepresentativeEmotionCards() {
+  const {representativeEmotions, toggleRepresentativeEmotion} = useApp();
+
+  return (
+    <View>
+      {[tiredPost, joyPost].map(post => {
+        const representative = representativeEmotions[post.recordDate ?? ''];
+        return (
+          <PostCard
+            key={post.id}
+            post={post}
+            theme="personal"
+            onReaction={jest.fn()}
+            isRepresentative={representative?.postId === post.id}
+            onRepresentativeSelect={() => toggleRepresentativeEmotion(post)}
+          />
+        );
+      })}
+      <Text testID="representative-emotion">
+        {representativeEmotions['2026-08-19']?.emotion ?? '없음'}
+      </Text>
+    </View>
+  );
+}
+
+describe('PostCard', () => {
+  it('같은 날짜에서는 마지막으로 지정한 감정만 대표 감정으로 표시하고 다시 누르면 해제한다', async () => {
+    const view = await render(
+      <AppProvider>
+        <RepresentativeEmotionCards />
+      </AppProvider>,
+    );
+
+    await fireEvent.press(
+      view.getByTestId('representative-button-personal-tired'),
+    );
+    expect(view.getByTestId('representative-emotion')).toHaveTextContent(
+      'tired',
+    );
+    expect(view.getByLabelText('대표 감정 해제')).toBeOnTheScreen();
+    expect(view.getByText('👑 오늘의 대표 감정')).toBeOnTheScreen();
+
+    await fireEvent.press(view.getByTestId('representative-button-personal-joy'));
+    expect(view.getByTestId('representative-emotion')).toHaveTextContent('joy');
+    expect(view.getByLabelText('대표 감정 해제')).toBeOnTheScreen();
+
+    await fireEvent.press(view.getByTestId('representative-button-personal-joy'));
+    expect(view.getByTestId('representative-emotion')).toHaveTextContent('없음');
+    expect(view.queryByText('👑 오늘의 대표 감정')).toBeNull();
+  });
+});

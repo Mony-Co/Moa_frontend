@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import {Camera, Check, ImagePlus, Tag} from 'lucide-react-native';
+import {EmotionImage} from '../components/EmotionImage';
 import {EMOTIONS} from '../data/mockData';
 import {useApp} from '../state/AppContext';
 import {colors} from '../theme';
@@ -63,20 +64,32 @@ export function WriteView() {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          styles.personalContent,
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         <View style={styles.titleRow}>
-          <Text style={styles.title}>✍ 오늘 하루 모아보기</Text>
+          <Text style={[styles.title, styles.personalTitle]}>
+            ✍ 오늘 하루 모아보기
+          </Text>
           <View style={[styles.themeBadge, {backgroundColor: `${accent}12`}]}>
-            <Text style={[styles.themeBadgeText, {color: accent}]}>
+            <Text
+              style={[
+                styles.themeBadgeText,
+                styles.personalThemeBadgeText,
+                {color: accent},
+              ]}>
               {isPersonal ? '나만의 기록' : `${selectedGroup?.name} 공유`}
             </Text>
           </View>
         </View>
 
-        <Text style={styles.label}>오늘의 감정 조각 (필수)</Text>
-        <View style={styles.emotions}>
+        <Text style={[styles.label, styles.personalLabel]}>
+          오늘의 감정 조각 (필수)
+        </Text>
+        <View style={[styles.emotions, styles.personalEmotions]}>
           {EMOTIONS.map(item => {
             const selected = emotion === item.type;
             return (
@@ -87,15 +100,17 @@ export function WriteView() {
                 accessibilityState={{selected}}
                 style={[
                   styles.emotion,
+                  styles.personalEmotion,
                   selected && {
                     borderColor: accent,
                     backgroundColor: `${accent}12`,
                   },
                 ]}>
-                <Text style={styles.emotionEmoji}>{item.emoji}</Text>
+                <EmotionImage emotion={item.type} size={34} />
                 <Text
                   style={[
                     styles.emotionLabel,
+                    styles.personalEmotionLabel,
                     selected && styles.selectedEmotionLabel,
                     selected && {color: accent},
                   ]}>
@@ -106,7 +121,9 @@ export function WriteView() {
           })}
         </View>
 
-        <Text style={styles.label}>하루 조각 (선택)</Text>
+        <Text style={[styles.label, styles.personalLabel]}>
+          하루 조각 (선택)
+        </Text>
         <TextInput
           value={content}
           onChangeText={setContent}
@@ -114,37 +131,59 @@ export function WriteView() {
           placeholderTextColor="#B2B5B0"
           multiline
           maxLength={300}
-          style={styles.textArea}
+          style={[styles.textArea, styles.personalTextArea]}
           textAlignVertical="top"
         />
-        <Text style={styles.counter}>{content.length}/300</Text>
+        <Text style={[styles.counter, styles.personalCounter]}>
+          {content.length}/300
+        </Text>
 
         <View style={styles.photoHeader}>
-          <Text style={styles.label}>사진 추가 (선택, 최대 1장)</Text>
-          <Text style={styles.photoPolicy}>권한 및 파일 검증</Text>
+          <Text style={[styles.label, styles.personalLabel]}>
+            사진 추가 (선택, 최대 1장)
+          </Text>
+          <Text style={[styles.photoPolicy, styles.personalPhotoPolicy]}>
+            권한 및 파일 검증
+          </Text>
         </View>
-        <Pressable accessibilityLabel="감정 사진 첨부하기" style={styles.photo}>
-          <View style={styles.photoIcon}>
+        <Pressable
+          accessibilityLabel="감정 사진 첨부하기"
+          style={[styles.photo, styles.personalPhoto]}>
+          <View style={[styles.photoIcon, styles.personalPhotoIcon]}>
             <ImagePlus size={19} color={colors.muted} />
           </View>
-          <Text style={styles.photoText}>감정 사진 첨부하기</Text>
-          <Text style={styles.photoHint}>탭하여 사진을 선택해 주세요</Text>
+          <Text style={[styles.photoText, styles.personalPhotoText]}>
+            감정 사진 첨부하기
+          </Text>
+          <Text style={[styles.photoHint, styles.personalPhotoHint]}>
+            탭하여 사진을 선택해 주세요
+          </Text>
         </Pressable>
 
-        <Text style={styles.label}>태그 입력 (선택)</Text>
-        <View style={styles.tagInput}>
+        <Text style={[styles.label, styles.personalLabel]}>
+          태그 입력 (선택)
+        </Text>
+        <View style={[styles.tagInput, styles.personalTagInput]}>
           <Tag size={13} color={colors.muted} />
           <TextInput
             value={tagText}
             onChangeText={setTagText}
             placeholder="태그 입력 후 Enter 또는 스페이스바"
             placeholderTextColor="#B7BBB6"
-            style={styles.tagText}
+            style={[styles.tagText, styles.personalTagText]}
           />
-          <Text style={styles.addTag}>추가</Text>
+          <Text style={[styles.addTag, styles.personalAddTag]}>
+            추가
+          </Text>
         </View>
-        <Text style={styles.suggestionTitle}>추천 태그</Text>
-        <View style={styles.recommendedTags}>
+        <Text style={[styles.suggestionTitle, styles.personalSuggestionTitle]}>
+          추천 태그
+        </Text>
+        <View
+          style={[
+            styles.recommendedTags,
+            styles.personalRecommendedTags,
+          ]}>
           {recommendedTags.map(tag => {
             const selected = selectedTags.includes(tag);
             return (
@@ -159,6 +198,7 @@ export function WriteView() {
                 }
                 style={[
                   styles.recommendedTag,
+                  styles.personalRecommendedTag,
                   selected && {
                     borderColor: accent,
                     backgroundColor: `${accent}10`,
@@ -167,6 +207,7 @@ export function WriteView() {
                 <Text
                   style={[
                     styles.recommendedTagText,
+                    styles.personalRecommendedTagText,
                     selected && {color: accent},
                   ]}>
                   #{tag}
@@ -181,17 +222,18 @@ export function WriteView() {
           onPress={submit}
           style={[
             styles.submit,
+            styles.personalSubmit,
             emotion ? accentBackground : styles.submitDisabled,
           ]}>
           <Check size={14} color={colors.white} />
-          <Text style={styles.submitText}>
+          <Text style={[styles.submitText, styles.personalSubmitText]}>
             {isPersonal ? '기록 모으기' : '친구들과 공유하기'}
           </Text>
         </Pressable>
 
-        <View style={styles.privacy}>
+        <View style={[styles.privacy, styles.personalPrivacy]}>
           <Camera size={11} color={colors.muted} />
-          <Text style={styles.privacyText}>
+          <Text style={[styles.privacyText, styles.personalPrivacyText]}>
             {isPersonal
               ? '이 기록은 작성자만 볼 수 있어요.'
               : '선택한 그룹의 현재 멤버에게만 공개돼요.'}
@@ -232,7 +274,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emotionEmoji: {fontSize: 18},
   emotionLabel: {marginTop: 3, fontSize: 6, color: colors.muted},
   selectedEmotionLabel: {fontWeight: '900'},
   textArea: {
@@ -332,4 +373,29 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   privacyText: {fontSize: 6, color: colors.muted},
+  personalContent: {paddingHorizontal: 16, paddingTop: 19, paddingBottom: 32},
+  personalTitle: {fontSize: 15},
+  personalThemeBadgeText: {fontSize: 8},
+  personalLabel: {marginTop: 18, marginBottom: 9, fontSize: 10},
+  personalEmotions: {gap: 6},
+  personalEmotion: {height: 66, borderRadius: 12},
+  personalEmotionLabel: {marginTop: 4, fontSize: 8},
+  personalTextArea: {minHeight: 132, padding: 14, fontSize: 11, lineHeight: 18},
+  personalCounter: {marginTop: -19, fontSize: 7},
+  personalPhotoPolicy: {fontSize: 7},
+  personalPhoto: {height: 88, borderRadius: 11},
+  personalPhotoIcon: {width: 33, height: 33, borderRadius: 17},
+  personalPhotoText: {fontSize: 9},
+  personalPhotoHint: {fontSize: 7},
+  personalTagInput: {height: 42, borderRadius: 10, paddingHorizontal: 11},
+  personalTagText: {fontSize: 10},
+  personalAddTag: {fontSize: 10},
+  personalSuggestionTitle: {marginTop: 10, fontSize: 8},
+  personalRecommendedTags: {marginTop: 7, gap: 6},
+  personalRecommendedTag: {paddingHorizontal: 9, paddingVertical: 5},
+  personalRecommendedTagText: {fontSize: 8},
+  personalSubmit: {height: 48, marginTop: 22, borderRadius: 11},
+  personalSubmitText: {fontSize: 11},
+  personalPrivacy: {marginTop: 10, gap: 5},
+  personalPrivacyText: {fontSize: 7},
 });

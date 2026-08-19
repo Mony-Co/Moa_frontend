@@ -6,10 +6,21 @@ import {
   ChevronRight,
   TrendingUp,
 } from 'lucide-react-native';
+import {EmotionImage} from '../components/EmotionImage';
+import {useApp} from '../state/AppContext';
 import {colors} from '../theme';
+import {EmotionType} from '../types';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const RECENT_EMOTIONS = ['😊', '😢', '😌', '🥱', '😌', '😊', '😌'];
+const RECENT_EMOTIONS: EmotionType[] = [
+  'joy',
+  'sadness',
+  'calm',
+  'tired',
+  'calm',
+  'joy',
+  'calm',
+];
 
 function toDateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
@@ -43,6 +54,7 @@ function formatShortDate(date: Date) {
 }
 
 export function StatsView() {
+  const {representativeEmotions} = useApp();
   const [today] = useState(() => new Date());
   const [calendarDate, setCalendarDate] = useState(
     () => new Date(today.getFullYear(), today.getMonth(), 1),
@@ -59,12 +71,12 @@ export function StatsView() {
   const emotionByDate = useMemo(
     () =>
       Object.fromEntries(
-        recentDates.map((date, index) => [
-          toDateKey(date),
-          RECENT_EMOTIONS[index],
+        Object.entries(representativeEmotions).map(([date, representative]) => [
+          date,
+          representative.emotion,
         ]),
       ),
-    [recentDates],
+    [representativeEmotions],
   );
 
   const moveMonth = (offset: number) => {
@@ -131,9 +143,7 @@ export function StatsView() {
                     {day}
                   </Text>
                   {emotionByDate[dateKey] ? (
-                    <Text style={styles.calendarEmotion}>
-                      {emotionByDate[dateKey]}
-                    </Text>
+                    <EmotionImage emotion={emotionByDate[dateKey]} size={18} />
                   ) : null}
                 </View>
               </View>
@@ -188,9 +198,11 @@ export function StatsView() {
           </View>
           <View style={styles.chartEmotions}>
             {RECENT_EMOTIONS.map((emotion, index) => (
-              <Text key={`${emotion}-${index}`} style={styles.chartEmotion}>
-                {emotion}
-              </Text>
+              <EmotionImage
+                key={`${emotion}-${index}`}
+                emotion={emotion}
+                size={25}
+              />
             ))}
           </View>
           <View style={styles.chartLabels}>
@@ -275,7 +287,6 @@ const styles = StyleSheet.create({
   dayNumber: {fontSize: 6, color: '#72736F'},
   sunday: {color: '#EE7A8D'},
   saturday: {color: '#67A9BE'},
-  calendarEmotion: {marginTop: 3, fontSize: 12},
   periodBadge: {
     paddingHorizontal: 6,
     paddingVertical: 4,
@@ -372,7 +383,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  chartEmotion: {fontSize: 11},
   chartLabels: {marginTop: -6, flexDirection: 'row'},
   chartLabel: {
     flex: 1,

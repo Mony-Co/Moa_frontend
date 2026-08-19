@@ -78,7 +78,7 @@ export function MainScreen() {
           accessibilityLabel="메뉴 열기"
           onPress={() => setMenuOpen(true)}
           style={styles.headerButton}>
-          <Menu size={20} color="#45534D" />
+          <Menu size={isPersonal ? 22 : 20} color="#45534D" />
         </Pressable>
 
         <Pressable
@@ -89,7 +89,8 @@ export function MainScreen() {
           onPress={() => !isPersonal && setGroupPickerOpen(true)}
           style={styles.headerCenter}>
           <View style={[styles.dot, {backgroundColor: palette.accent}]} />
-          <Text style={styles.headerTitle}>
+          <Text
+            style={[styles.headerTitle, isPersonal && styles.personalHeaderTitle]}>
             {isPersonal ? '개인 피드' : selectedGroup?.name ?? '친구 피드'}
           </Text>
           {!isPersonal ? (
@@ -108,7 +109,7 @@ export function MainScreen() {
               }
             }}
             style={styles.calendarButton}>
-            <CalendarDays size={20} color="#45534D" />
+            <CalendarDays size={isPersonal ? 22 : 20} color="#45534D" />
           </Pressable>
         ) : (
           <View style={styles.headerRightPlaceholder} />
@@ -385,8 +386,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#DCE5E0',
   },
-  personalHeader: {backgroundColor: '#FFF9F0'},
-  friendsHeader: {backgroundColor: '#F1F8F5'},
+  personalHeader: {height: 60, backgroundColor: '#FFF9F0'},
+  friendsHeader: {
+    backgroundColor: colors.friends.background,
+    borderBottomColor: '#E0EEDF',
+  },
   headerButton: {
     width: 40,
     height: 40,
@@ -403,6 +407,7 @@ const styles = StyleSheet.create({
   },
   dot: {width: 5, height: 5, borderRadius: 3},
   headerTitle: {fontSize: 12, fontWeight: '900', color: '#37413D'},
+  personalHeaderTitle: {fontSize: 14},
   calendarButton: {
     width: 40,
     height: 40,

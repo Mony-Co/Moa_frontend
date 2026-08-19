@@ -31,7 +31,12 @@ export function LoginScreen() {
       <View style={styles.content}>
         <View style={styles.hero}>
           <MoaLogo />
-          <Text style={styles.tagline}>“일상의 조각들을 모아 하루를 완성한다”</Text>
+          <View style={styles.tagline}>
+            <Text style={styles.taglineFirstLine}>“일상의 조각들을 모아</Text>
+            <View style={styles.taglineHighlight}>
+              <Text style={styles.taglineSecondLine}>하루를 완성한다”</Text>
+            </View>
+          </View>
         </View>
 
         <View style={styles.footer}>
@@ -110,36 +115,61 @@ const styles = StyleSheet.create({
   safeArea: {flex: 1, backgroundColor: colors.personal.background},
   content: {
     flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 20,
+    paddingHorizontal: 34,
+    paddingTop: 18,
+    paddingBottom: 28,
   },
-  hero: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+  hero: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 22,
+  },
   tagline: {
-    marginTop: 28,
-    textAlign: 'center',
-    color: '#4D4B47',
-    fontSize: 13,
-    lineHeight: 20,
-    fontWeight: '700',
+    alignItems: 'center',
+    marginTop: 24,
+    paddingVertical: 6,
+    transform: [{translateY: 12}],
   },
-  footer: {gap: 12},
+  taglineFirstLine: {
+    color: '#4D4B47',
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: '600',
+    letterSpacing: -1.1,
+  },
+  taglineHighlight: {
+    marginTop: 1,
+    paddingHorizontal: 1,
+    borderBottomWidth: 8,
+    borderBottomColor: '#FFE0B5',
+    borderRadius: 4,
+  },
+  taglineSecondLine: {
+    marginBottom: -7,
+    color: colors.personal.accent,
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: '700',
+    letterSpacing: -1.1,
+  },
+  footer: {gap: 18},
   kakaoButton: {
-    height: 48,
-    borderRadius: 10,
+    height: 62,
+    borderRadius: 18,
     backgroundColor: colors.kakao,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
   },
-  kakaoIcon: {position: 'absolute', left: 18},
-  kakaoText: {color: '#191919', fontSize: 13, fontWeight: '800'},
+  kakaoIcon: {position: 'absolute', left: 36},
+  kakaoText: {color: '#191919', fontSize: 18, fontWeight: '700'},
   policy: {
     textAlign: 'center',
-    color: '#B2AEA7',
-    fontSize: 8,
-    lineHeight: 13,
-    paddingHorizontal: 18,
+    color: '#B9B5AD',
+    fontSize: 12,
+    lineHeight: 19,
+    paddingHorizontal: 10,
   },
   pressed: {opacity: 0.82},
   backdrop: {

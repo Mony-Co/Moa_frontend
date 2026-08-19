@@ -2,6 +2,7 @@ import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {EMOTIONS} from '../data/mockData';
 import {EmotionType} from '../types';
+import {EmotionImage} from './EmotionImage';
 
 export function EmotionBadge({
   emotion,
@@ -19,9 +20,7 @@ export function EmotionBadge({
         {backgroundColor: `${config.color}18`},
         compact && styles.compact,
       ]}>
-      <Text style={compact ? styles.compactEmoji : styles.emoji}>
-        {config.emoji}
-      </Text>
+      <EmotionImage emotion={emotion} size={compact ? 22 : 28} />
       <Text style={[styles.label, {color: config.color}]}>
         {config.label}
       </Text>
@@ -40,7 +39,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   compact: {paddingHorizontal: 8, paddingVertical: 4},
-  emoji: {fontSize: 17},
-  compactEmoji: {fontSize: 14},
   label: {fontSize: 12, fontWeight: '800'},
 });

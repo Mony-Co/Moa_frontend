@@ -29,6 +29,11 @@ interface NewPostInput {
   tags: string[];
 }
 
+export interface RepresentativeEmotion {
+  postId: string;
+  emotion: EmotionType;
+}
+
 interface AppContextValue {
   user: User | null;
   currentTheme: ThemeMode;
@@ -38,6 +43,7 @@ interface AppContextValue {
   selectedGroup: Group | null;
   posts: Post[];
   questions: Question[];
+  representativeEmotions: Record<string, RepresentativeEmotion>;
   loginForDevelopment: () => void;
   logout: () => void;
   selectInitialTheme: (theme: ThemeMode) => void;
@@ -45,6 +51,8 @@ interface AppContextValue {
   setActiveTab: (tab: AppTab) => void;
   selectGroup: (groupId: string) => void;
   addPost: (input: NewPostInput) => void;
+  toggleRepresentativeEmotion: (post: Post) => void;
+  clearRepresentativeEmotion: (recordDate: string) => void;
   toggleReaction: (postId: string, reaction: ReactionType) => void;
   createGroup: (name: string) => void;
   joinGroup: (inviteCode: string) => string;
@@ -63,6 +71,9 @@ export function AppProvider({children}: PropsWithChildren) {
   );
   const [posts, setPosts] = useState<Post[]>(INITIAL_POSTS);
   const [questions] = useState<Question[]>(INITIAL_QUESTIONS);
+  const [representativeEmotions, setRepresentativeEmotions] = useState<
+    Record<string, RepresentativeEmotion>
+  >({});
 
   const selectedGroup =
     groups.find(group => group.id === selectedGroupId) ?? null;
@@ -134,6 +145,35 @@ export function AppProvider({children}: PropsWithChildren) {
     },
     [currentTheme, selectedGroupId, user],
   );
+
+  const toggleRepresentativeEmotion = useCallback((post: Post) => {
+    if (post.type !== 'personal') {
+      return;
+    }
+    const recordDate = (post.recordDate ?? post.createdAt).slice(0, 10);
+    setRepresentativeEmotions(current => {
+      if (current[recordDate]?.postId === post.id) {
+        const remainingEmotions = {...current};
+        delete remainingEmotions[recordDate];
+        return remainingEmotions;
+      }
+      return {
+        ...current,
+        [recordDate]: {postId: post.id, emotion: post.emotion},
+      };
+    });
+  }, []);
+
+  const clearRepresentativeEmotion = useCallback((recordDate: string) => {
+    setRepresentativeEmotions(current => {
+      if (!current[recordDate]) {
+        return current;
+      }
+      const remainingEmotions = {...current};
+      delete remainingEmotions[recordDate];
+      return remainingEmotions;
+    });
+  }, []);
 
   const toggleReaction = useCallback(
     (postId: string, reaction: ReactionType) => {
@@ -217,6 +257,7 @@ export function AppProvider({children}: PropsWithChildren) {
       selectedGroup,
       posts,
       questions,
+      representativeEmotions,
       loginForDevelopment,
       logout,
       selectInitialTheme,
@@ -224,6 +265,8 @@ export function AppProvider({children}: PropsWithChildren) {
       setActiveTab,
       selectGroup,
       addPost,
+      toggleRepresentativeEmotion,
+      clearRepresentativeEmotion,
       toggleReaction,
       createGroup,
       joinGroup,
@@ -237,6 +280,7 @@ export function AppProvider({children}: PropsWithChildren) {
       selectedGroup,
       posts,
       questions,
+      representativeEmotions,
       loginForDevelopment,
       logout,
       selectInitialTheme,
@@ -244,6 +288,8 @@ export function AppProvider({children}: PropsWithChildren) {
       setActiveTab,
       selectGroup,
       addPost,
+      toggleRepresentativeEmotion,
+      clearRepresentativeEmotion,
       toggleReaction,
       createGroup,
       joinGroup,

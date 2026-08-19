@@ -24,9 +24,8 @@ describe('App', () => {
     const {getByLabelText, getByText} = await render(<App />);
 
     expect(getByText('카카오 로그인')).toBeOnTheScreen();
-    expect(
-      getByText('“일상의 조각들을 모아 하루를 완성한다”'),
-    ).toBeOnTheScreen();
+    expect(getByText('“일상의 조각들을 모아')).toBeOnTheScreen();
+    expect(getByText('하루를 완성한다”')).toBeOnTheScreen();
     expect(getByLabelText('모아 로고')).toBeOnTheScreen();
   });
 
@@ -49,7 +48,7 @@ describe('App', () => {
       ),
     );
     expect(
-      await view.findByText('해당 날짜에 작성한 감정 조각이 없어요'),
+      await view.findByText('해당 날짜에 작성된 감정 조각이 없어요'),
     ).toBeOnTheScreen();
     expect(view.getByTestId('personal-date-range-summary')).toHaveTextContent(
       '8월 7일 - 8월 13일',

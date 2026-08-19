@@ -1,5 +1,6 @@
 import React from 'react';
 import {StatusBar} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {AppProvider, useApp} from './src/state/AppContext';
 import {LoginScreen} from './src/screens/LoginScreen';
 import {ThemeSelectionScreen} from './src/screens/ThemeSelectionScreen';
@@ -22,8 +23,10 @@ function RootNavigator() {
 export default function App() {
   return (
     <AppProvider>
-      <StatusBar barStyle="dark-content" backgroundColor="#FAF6EE" />
-      <RootNavigator />
+      <SafeAreaProvider>
+        <StatusBar barStyle="dark-content" backgroundColor="#FAF6EE" />
+        <RootNavigator />
+      </SafeAreaProvider>
     </AppProvider>
   );
 }

@@ -6,5 +6,6 @@ module.exports = {
   moduleNameMapper: {
     '^lucide-react-native$':
       '<rootDir>/__mocks__/lucide-react-native.js',
+    '^react-native-svg$': '<rootDir>/__mocks__/react-native-svg.js',
   },
 };

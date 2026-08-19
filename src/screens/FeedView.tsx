@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react-native';
 import {PostCard} from '../components/PostCard';
+import {EmotionImage} from '../components/EmotionImage';
 import {fetchPersonalFeed} from '../services/personalFeed';
 import {useApp} from '../state/AppContext';
 import {colors} from '../theme';
@@ -101,12 +102,23 @@ export function FeedView({
   calendarOpen?: boolean;
   onCalendarOpenChange: (open: boolean) => void;
 }) {
-  const {currentTheme, selectedGroup, posts, questions, toggleReaction} =
-    useApp();
+  const {
+    currentTheme,
+    selectedGroup,
+    posts,
+    questions,
+    representativeEmotions,
+    toggleRepresentativeEmotion,
+    clearRepresentativeEmotion,
+    toggleReaction,
+  } = useApp();
   const [initialRange] = useState(getInitialDateRange);
   const [friendTab, setFriendTab] = useState<'feed' | 'questions'>('feed');
   const [questionOpen, setQuestionOpen] = useState(false);
   const [personalPosts, setPersonalPosts] = useState<Post[]>([]);
+  const [headerRepresentativeDate, setHeaderRepresentativeDate] = useState<
+    string | null
+  >(null);
   const [personalFeedStatus, setPersonalFeedStatus] =
     useState<PersonalFeedStatus>('loading');
   const [personalFeedError, setPersonalFeedError] = useState<string | null>(
@@ -126,6 +138,25 @@ export function FeedView({
   );
   const isPersonal = currentTheme === 'personal';
   const periodSummary = formatRangeSummary(rangeStart, rangeEnd);
+  const displayedRepresentativeDate = headerRepresentativeDate ?? rangeEnd;
+  const displayedRepresentativeEmotion =
+    representativeEmotions[displayedRepresentativeDate]?.emotion;
+
+  const handleRepresentativeSelect = (post: Post) => {
+    const recordDate = (post.recordDate ?? post.createdAt).slice(0, 10);
+    const isSelectedPost =
+      representativeEmotions[recordDate]?.postId === post.id;
+    toggleRepresentativeEmotion(post);
+    setHeaderRepresentativeDate(isSelectedPost ? null : recordDate);
+  };
+
+  const handleHeaderRepresentativeClear = () => {
+    if (!representativeEmotions[displayedRepresentativeDate]) {
+      return;
+    }
+    clearRepresentativeEmotion(displayedRepresentativeDate);
+    setHeaderRepresentativeDate(null);
+  };
 
   const loadPersonalFeed = useCallback(async () => {
     setPersonalFeedStatus('loading');
@@ -229,7 +260,7 @@ export function FeedView({
           showsVerticalScrollIndicator={false}>
           <View style={styles.dateStrip}>
             <View style={styles.dateLeft}>
-              <CalendarDays size={14} color={colors.personal.accent} />
+              <CalendarDays size={16} color={colors.personal.accent} />
               <View>
                 <Text style={styles.dateText}>조회 기간</Text>
                 <Text
@@ -243,8 +274,23 @@ export function FeedView({
               <Text style={styles.representativeHintText}>
                 오늘의 대표 감정 지정
               </Text>
-              <Text style={styles.miniEmotion}>😌</Text>
-              <Text style={styles.miniEmotion}>😊</Text>
+              {displayedRepresentativeEmotion ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="오늘의 대표 감정 해제"
+                  onPress={handleHeaderRepresentativeClear}
+                  style={styles.selectedRepresentativeEmotion}>
+                  <EmotionImage
+                    emotion={displayedRepresentativeEmotion}
+                    size={22}
+                  />
+                </Pressable>
+              ) : (
+                <>
+                  <EmotionImage emotion="calm" size={18} />
+                  <EmotionImage emotion="joy" size={18} />
+                </>
+              )}
             </View>
           </View>
 
@@ -262,6 +308,12 @@ export function FeedView({
                 post={post}
                 theme={currentTheme}
                 onReaction={toggleReaction}
+                isRepresentative={
+                  representativeEmotions[
+                    (post.recordDate ?? post.createdAt).slice(0, 10)
+                  ]?.postId === post.id
+                }
+                onRepresentativeSelect={() => handleRepresentativeSelect(post)}
               />
             ))
           ) : (
@@ -671,7 +723,7 @@ function CalendarOverlay({
                     ]}>
                     {day}
                   </Text>
-                  {recorded ? <Text style={styles.dayEmotion}>😊</Text> : null}
+                  {recorded ? <EmotionImage emotion="joy" size={17} /> : null}
                 </View>
               </Pressable>
             );
@@ -707,7 +759,9 @@ function PersonalFeedLoading() {
 function PersonalFeedNoResults() {
   return (
     <View style={styles.empty}>
-      <Text style={styles.emptyText}>개인 기록을 불러오지 못했어요.</Text>
+      <Text style={styles.emptyText}>
+        해당 날짜에 작성된 감정 조각이 없어요
+      </Text>
     </View>
   );
 }
@@ -739,35 +793,44 @@ function PersonalFeedLoadError({
 const styles = StyleSheet.create({
   personalRoot: {flex: 1},
   scroll: {flex: 1},
-  personalContent: {paddingTop: 10, paddingBottom: 20},
+  personalContent: {paddingTop: 12, paddingBottom: 24},
   friendContent: {paddingTop: 9, paddingBottom: 20},
   dateStrip: {
-    minHeight: 39,
-    marginHorizontal: 13,
-    marginBottom: 9,
-    paddingHorizontal: 10,
+    minHeight: 46,
+    marginHorizontal: 12,
+    marginBottom: 12,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 9,
+    borderRadius: 11,
     backgroundColor: 'rgba(255,255,255,0.62)',
   },
-  dateLeft: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  dateText: {fontSize: 7, fontWeight: '700', color: colors.muted},
+  dateLeft: {flexDirection: 'row', alignItems: 'center', gap: 7},
+  dateText: {fontSize: 8, fontWeight: '700', color: colors.muted},
   dateSummary: {
     marginTop: 2,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '900',
     color: colors.ink,
   },
-  representativeHint: {flexDirection: 'row', alignItems: 'center', gap: 5},
-  representativeHintText: {fontSize: 7, color: colors.muted},
-  miniEmotion: {fontSize: 11},
+  representativeHint: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  representativeHintText: {fontSize: 8, color: colors.muted},
+  selectedRepresentativeEmotion: {
+    width: 29,
+    height: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#F5C649',
+    borderRadius: 15,
+    backgroundColor: '#FFF9E8',
+  },
   friendTabs: {
     height: 43,
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#DDE7E2',
+    borderBottomColor: '#DCEBDA',
   },
   friendTab: {
     flex: 1,
@@ -799,9 +862,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#CFE3DA',
+    borderColor: '#D8E9D4',
     borderRadius: 10,
-    backgroundColor: '#F7FBF9',
+    backgroundColor: '#F8FCF6',
   },
   bannerCopy: {flex: 1},
   bannerGroup: {fontSize: 7, color: '#97A69F'},
@@ -827,7 +890,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#E3E9E5',
+    borderColor: '#E4EFE1',
     backgroundColor: colors.white,
   },
   questionHeader: {flexDirection: 'row', alignItems: 'center'},
@@ -859,9 +922,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
     padding: 10,
     borderRadius: 8,
-    backgroundColor: '#FCFCFA',
+    backgroundColor: '#FCFEFB',
     borderWidth: 1,
-    borderColor: '#EFF1ED',
+    borderColor: '#E5F0E2',
   },
   questionText: {fontSize: 9, lineHeight: 15, color: colors.ink},
   questionMeta: {marginTop: 7, fontSize: 6, color: '#A4A6A2'},
@@ -876,7 +939,9 @@ const styles = StyleSheet.create({
     padding: 9,
     flexDirection: 'row',
     borderRadius: 8,
-    backgroundColor: '#F7FAF8',
+    borderWidth: 1,
+    borderColor: '#E4EFE1',
+    backgroundColor: colors.white,
   },
   answerAvatar: {
     width: 24,
@@ -1092,7 +1157,6 @@ const styles = StyleSheet.create({
   calendarSaturday: {color: '#4CA9CE'},
   rangeDayText: {color: colors.personal.accent, fontWeight: '800'},
   rangeEdgeText: {color: colors.white, fontWeight: '900'},
-  dayEmotion: {fontSize: 10, marginTop: 2},
   applyButton: {
     height: 39,
     marginTop: 10,

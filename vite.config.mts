@@ -3,13 +3,24 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __DEV__: true,
+  },
   resolve: {
     alias: [
+      {
+        find: /^\.\.\/assets\/emotionImages$/,
+        replacement: '/src/assets/emotionImages.web.ts',
+      },
       {
         find: 'react-native-safe-area-context',
         replacement: '/src/web/SafeAreaView.tsx',
       },
       {find: 'lucide-react-native', replacement: 'lucide-react'},
+      {
+        find: 'react-native-svg',
+        replacement: '/src/web/ReactNativeSvg.tsx',
+      },
       {find: /^react-native$/, replacement: 'react-native-web'},
     ],
     extensions: [
@@ -22,6 +33,14 @@ export default defineConfig({
       '.jsx',
       '.js',
       '.json',
+    ],
+  },
+  optimizeDeps: {
+    exclude: [
+      'lucide-react-native',
+      'react-native',
+      'react-native-safe-area-context',
+      'react-native-svg',
     ],
   },
   server: {

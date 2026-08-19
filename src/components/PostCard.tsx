@@ -4,11 +4,12 @@ import {
   MessageCircle,
   MoreHorizontal,
   Smile,
-  Sparkles,
+  Star,
 } from 'lucide-react-native';
 import {Post, ReactionType, ThemeMode} from '../types';
 import {colors, radius} from '../theme';
 import {EmotionBadge} from './EmotionBadge';
+import {EmotionImage} from './EmotionImage';
 
 const reactionMeta: Array<{
   type: ReactionType;
@@ -24,14 +25,21 @@ export function PostCard({
   post,
   theme,
   onReaction,
+  isRepresentative = false,
+  onRepresentativeSelect,
 }: {
   post: Post;
   theme: ThemeMode;
   onReaction: (postId: string, reaction: ReactionType) => void;
+  isRepresentative?: boolean;
+  onRepresentativeSelect?: () => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const accent =
     theme === 'personal' ? colors.personal.accent : colors.friends.accent;
+  const tagColor = theme === 'friends' ? '#424943' : accent;
+  const tagBackground =
+    theme === 'friends' ? '#E7EAE7' : `${accent}10`;
   const date = new Intl.DateTimeFormat('ko-KR', {
     month: 'long',
     day: 'numeric',
@@ -41,7 +49,12 @@ export function PostCard({
     theme === 'personal' && post.id === 'post_personal_1';
 
   return (
-    <View style={[styles.card, theme === 'friends' && styles.friendCard]}>
+    <View
+      style={[
+        styles.card,
+        theme === 'friends' && styles.friendCard,
+        theme === 'personal' && styles.personalCard,
+      ]}>
       <View style={styles.header}>
         <View
           style={[
@@ -49,21 +62,37 @@ export function PostCard({
             theme === 'friends'
               ? styles.friendAvatar
               : styles.personalAvatar,
+            theme === 'personal' && styles.personalAvatarSize,
           ]}>
-          <Text style={styles.avatarText}>{post.author.nickname[0]}</Text>
+          {theme === 'personal' ? (
+            <EmotionImage emotion={post.emotion} size={32} />
+          ) : (
+            <Text style={styles.avatarText}>{post.author.nickname[0]}</Text>
+          )}
         </View>
         <View style={styles.authorBlock}>
-          <Text style={styles.author}>
-            {theme === 'personal' ? (
-              <EmotionTitle post={post} />
-            ) : (
-              post.author.nickname
-            )}
+          {theme === 'personal' ? (
+            <View style={styles.personalTitleRow}>
+              <Text style={[styles.author, styles.personalAuthor]}>
+                <EmotionTitle post={post} />
+              </Text>
+              {isRepresentative ? (
+                <View style={styles.representativeBadge}>
+                  <Text style={styles.representativeBadgeText}>
+                    👑 오늘의 대표 감정
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={styles.author}>{post.author.nickname}</Text>
+          )}
+          <Text style={[styles.date, theme === 'personal' && styles.personalDate]}>
+            {date} (월)
           </Text>
-          <Text style={styles.date}>{date} (월)</Text>
         </View>
         <Pressable accessibilityLabel="게시물 메뉴" style={styles.moreButton}>
-          <MoreHorizontal size={16} color="#B4B7B2" />
+          <MoreHorizontal size={theme === 'personal' ? 18 : 16} color="#B4B7B2" />
         </Pressable>
       </View>
 
@@ -83,28 +112,69 @@ export function PostCard({
           </Text>
         </View>
       ) : post.content ? (
-        <Text style={styles.content}>{post.content}</Text>
+        <Text style={[styles.content, theme === 'personal' && styles.personalContent]}>
+          {post.content}
+        </Text>
       ) : null}
 
       {isFeaturedPersonal ? (
-        <View accessibilityLabel="햄버거 사진" style={styles.photo}>
+          <View
+            accessibilityLabel="햄버거 사진"
+            style={[styles.photo, styles.personalPhoto]}>
           <View style={styles.photoGlow} />
           <Text style={styles.photoEmoji}>🍔</Text>
         </View>
       ) : null}
 
-      {post.tags.length > 0 ? (
-        <View style={styles.tags}>
+      {post.tags.length > 0 || theme === 'personal' ? (
+        <View style={[styles.tags, theme === 'personal' && styles.personalTags]}>
           {post.tags.map(tag => (
-            <View key={tag} style={[styles.tag, {backgroundColor: `${accent}10`}]}>
-              <Text style={[styles.tagText, {color: accent}]}>#{tag}</Text>
+            <View
+              key={tag}
+              style={[
+                styles.tag,
+                theme === 'personal' && styles.personalTag,
+                {backgroundColor: tagBackground},
+              ]}>
+              <Text
+                style={[
+                  styles.tagText,
+                  theme === 'personal' && styles.personalTagText,
+                  {color: tagColor},
+                ]}>
+                #{tag}
+              </Text>
             </View>
           ))}
-          {theme === 'personal' && isFeaturedPersonal ? (
-            <View style={styles.representative}>
-              <Sparkles size={10} color="#9C958C" />
-              <Text style={styles.representativeText}>대표 지정</Text>
-            </View>
+          {theme === 'personal' ? (
+            <Pressable
+              accessibilityRole="button"
+              testID={`representative-button-${post.id}`}
+              accessibilityLabel={
+                isRepresentative ? '대표 감정 해제' : '대표 감정으로 지정'
+              }
+              disabled={!onRepresentativeSelect}
+              onPress={onRepresentativeSelect}
+              style={[
+                styles.representative,
+                isRepresentative && styles.representativeSelected,
+              ]}>
+              <Star
+                size={15}
+                color={
+                  isRepresentative ? colors.personal.accent : '#9C958C'
+                }
+                fill={isRepresentative ? `${colors.personal.accent}25` : 'none'}
+                strokeWidth={2}
+              />
+              <Text
+                style={[
+                  styles.representativeText,
+                  isRepresentative && styles.representativeSelectedText,
+                ]}>
+                {isRepresentative ? '대표 감정' : '대표 지정'}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
       ) : null}
@@ -191,7 +261,13 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 1,
   },
-  friendCard: {borderColor: '#E1E9E5'},
+  friendCard: {borderColor: '#E5F0E2'},
+  personalCard: {
+    marginHorizontal: 12,
+    marginBottom: 12,
+    padding: 15,
+    borderRadius: 16,
+  },
   header: {flexDirection: 'row', alignItems: 'center'},
   avatar: {
     width: 32,
@@ -204,10 +280,27 @@ const styles = StyleSheet.create({
   },
   friendAvatar: {backgroundColor: '#EAF2EE'},
   personalAvatar: {backgroundColor: '#EEF4EA'},
+  personalAvatarSize: {width: 36, height: 36, borderRadius: 18},
   avatarText: {fontSize: 12, fontWeight: '900', color: colors.ink},
   authorBlock: {flex: 1, marginLeft: 8},
   author: {fontSize: 11, fontWeight: '900', color: colors.ink},
+  personalAuthor: {fontSize: 13},
+  personalTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 7},
+  representativeBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: '#F6D47A',
+    borderRadius: radius.pill,
+    backgroundColor: '#FFF9E8',
+  },
+  representativeBadgeText: {
+    fontSize: 7,
+    fontWeight: '800',
+    color: '#E79D18',
+  },
   date: {fontSize: 7, color: colors.muted, marginTop: 3},
+  personalDate: {fontSize: 8, marginTop: 4},
   moreButton: {
     width: 30,
     height: 30,
@@ -220,6 +313,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 12,
   },
+  personalContent: {fontSize: 12, lineHeight: 20, marginTop: 14},
   emotionShare: {
     marginTop: 11,
     minHeight: 105,
@@ -252,6 +346,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#2B211C',
   },
+  personalPhoto: {height: 176, marginTop: 14, borderRadius: 12},
   photoGlow: {
     position: 'absolute',
     width: 190,
@@ -262,19 +357,34 @@ const styles = StyleSheet.create({
   },
   photoEmoji: {fontSize: 88},
   tags: {flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 10},
+  personalTags: {gap: 6, marginTop: 12},
   tag: {
     paddingHorizontal: 7,
     paddingVertical: 4,
     borderRadius: radius.pill,
   },
+  personalTag: {paddingHorizontal: 9, paddingVertical: 5},
   tagText: {fontSize: 7, fontWeight: '800'},
+  personalTagText: {fontSize: 8},
   representative: {
     marginLeft: 'auto',
+    minWidth: 82,
+    minHeight: 31,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 4,
+    borderWidth: 1,
+    borderColor: '#ECE9E4',
+    borderRadius: radius.pill,
+    backgroundColor: '#FCFBF9',
   },
-  representativeText: {fontSize: 7, color: '#918D87'},
+  representativeText: {fontSize: 9, fontWeight: '800', color: '#918D87'},
+  representativeSelected: {
+    borderColor: `${colors.personal.accent}55`,
+    backgroundColor: `${colors.personal.accent}12`,
+  },
+  representativeSelectedText: {color: colors.personal.accent},
   reactionPicker: {
     position: 'absolute',
     left: 13,
