@@ -386,7 +386,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#DCE5E0',
   },
-  personalHeader: {height: 60, backgroundColor: '#FFF9F0'},
+  personalHeader: {
+    height: 60,
+    backgroundColor: '#FFF9F0',
+    borderBottomColor: colors.line,
+  },
   friendsHeader: {
     backgroundColor: colors.friends.background,
     borderBottomColor: '#E0EEDF',

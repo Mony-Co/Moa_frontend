@@ -3,8 +3,8 @@ import {StyleSheet, View} from 'react-native';
 import {SvgXml} from 'react-native-svg';
 
 const moaLogoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect x="24" y="24" width="464" height="464" rx="112" fill="#FFFFFF" stroke="#EFE3D3" stroke-width="4"/>
-  <rect x="26" y="26" width="460" height="460" rx="110" fill="#FAF6EE"/>
+  <rect x="14" y="14" width="484" height="484" rx="122" fill="#FFFFFF" stroke="#EFE3D3" stroke-width="4"/>
+  <rect x="15" y="15" width="482" height="482" rx="121" fill="#FFFFFF"/>
   <g transform="translate(48, 48) scale(2.6)">
     <path d="M30 62 Q80 25 130 62" fill="none"/>
     <text x="80" y="48" text-anchor="middle" font-family="MemomentKkukkukk" font-size="12" font-weight="bold" fill="#2E2B2A" letter-spacing="0.25em">Moa</text>
@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
     width: 196,
     height: 196,
     borderRadius: 48,
-    backgroundColor: '#FFFDFC',
+    backgroundColor: '#FFFFFF',
     shadowColor: '#B8A384',
     shadowOffset: {width: 0, height: 12},
     shadowOpacity: 0.42,

@@ -262,7 +262,6 @@ export function FeedView({
             <View style={styles.dateLeft}>
               <CalendarDays size={16} color={colors.personal.accent} />
               <View>
-                <Text style={styles.dateText}>조회 기간</Text>
                 <Text
                   testID="personal-date-range-summary"
                   style={styles.dateSummary}>
@@ -275,20 +274,23 @@ export function FeedView({
                 오늘의 대표 감정 지정
               </Text>
               {displayedRepresentativeEmotion ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="오늘의 대표 감정 해제"
-                  onPress={handleHeaderRepresentativeClear}
-                  style={styles.selectedRepresentativeEmotion}>
-                  <EmotionImage
-                    emotion={displayedRepresentativeEmotion}
-                    size={22}
-                  />
-                </Pressable>
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="오늘의 대표 감정 해제"
+                    onPress={handleHeaderRepresentativeClear}
+                    style={styles.selectedRepresentativeEmotion}>
+                    <EmotionImage
+                      emotion={displayedRepresentativeEmotion}
+                      size={21}
+                    />
+                  </Pressable>
+                  <View style={styles.representativeEmotionSlot} />
+                </>
               ) : (
                 <>
-                  <EmotionImage emotion="calm" size={18} />
-                  <EmotionImage emotion="joy" size={18} />
+                  <EmotionImage emotion="calm" size={21} />
+                  <EmotionImage emotion="joy" size={21} />
                 </>
               )}
             </View>
@@ -807,25 +809,35 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.62)',
   },
   dateLeft: {flexDirection: 'row', alignItems: 'center', gap: 7},
-  dateText: {fontSize: 8, fontWeight: '700', color: colors.muted},
   dateSummary: {
     marginTop: 2,
     fontSize: 11,
-    fontWeight: '900',
-    color: colors.ink,
+    fontWeight: '700',
+    color: colors.body,
   },
-  representativeHint: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  representativeHintText: {fontSize: 8, color: colors.muted},
+  representativeHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 20,
+    backgroundColor: colors.white,
+  },
+  representativeHintText: {fontSize: 9, color: colors.muted},
   selectedRepresentativeEmotion: {
-    width: 29,
-    height: 29,
+    width: 21,
+    height: 21,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#F5C649',
-    borderRadius: 15,
+    borderRadius: 11,
     backgroundColor: '#FFF9E8',
   },
+  representativeEmotionSlot: {width: 21, height: 21},
   friendTabs: {
     height: 43,
     flexDirection: 'row',

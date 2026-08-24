@@ -56,8 +56,7 @@ export function LoginScreen() {
             <Text style={styles.kakaoText}>카카오 로그인</Text>
           </Pressable>
           <Text style={styles.policy}>
-            계속 진행하면 모아의 서비스 약관 및 개인정보 처리방침에 동의하게
-            됩니다.
+            시작 시 모아의 서비스 약관 및 개인정보 처리방침에 동의합니다.
           </Text>
         </View>
       </View>

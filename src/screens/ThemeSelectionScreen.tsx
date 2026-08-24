@@ -24,7 +24,7 @@ const choices = [
   },
   {
     theme: 'friends' as ThemeMode,
-    title: '친구 피드 모드',
+    title: '친구 테마',
     description: '소중한 친구들과 일상 조각을 모으고 따뜻한 공감을 나누는 공간',
     detail: '최대 5명의 프라이빗 그룹',
     icon: UsersRound,
@@ -43,8 +43,7 @@ export function ThemeSelectionScreen() {
         </View>
         <Text style={styles.title}>시작할 테마를 선택하세요</Text>
         <Text style={styles.subtitle}>
-          언제든지 상단 메뉴를 눌러 자유롭게 테마를 전환하고{'\n'}함께할 수
-          있어요.
+          언제든지 자유롭게 테마를 전환할 수 있어요.
         </Text>
 
         <View style={styles.cards}>
@@ -93,7 +92,7 @@ export function ThemeSelectionScreen() {
 
 const styles = StyleSheet.create({
   safeArea: {flex: 1, backgroundColor: colors.personal.background},
-  content: {flex: 1, justifyContent: 'center', paddingHorizontal: 24},
+  content: {flex: 1, justifyContent: 'center', paddingHorizontal: 36},
   titleIcon: {
     width: 33,
     height: 33,
@@ -108,7 +107,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.ink,
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   subtitle: {
     marginTop: 9,
@@ -119,9 +118,10 @@ const styles = StyleSheet.create({
   },
   cards: {marginTop: 28, gap: 12},
   card: {
-    minHeight: 110,
+    minHeight: 124,
     flexDirection: 'row',
-    padding: 16,
+    alignItems: 'flex-start',
+    padding: 18,
     backgroundColor: colors.white,
     borderRadius: 14,
     borderWidth: 1,
@@ -133,13 +133,13 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   cardIcon: {
-    width: 39,
-    height: 39,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardBody: {flex: 1, marginLeft: 12},
+  cardBody: {flex: 1, marginLeft: 14},
   cardTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',

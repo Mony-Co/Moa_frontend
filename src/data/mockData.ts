@@ -2,11 +2,11 @@ import {Emotion, Group, Post, Question, User} from '../types';
 
 export const EMOTIONS: Emotion[] = [
   {type: 'joy', label: '기쁨', emoji: '😊', color: '#FE7F2D'},
-  {type: 'sadness', label: '슬픔', emoji: '😢', color: '#4E6E81'},
-  {type: 'anger', label: '화남', emoji: '😡', color: '#D9534F'},
-  {type: 'anxiety', label: '불안', emoji: '🥺', color: '#D9A928'},
-  {type: 'calm', label: '평온', emoji: '😌', color: '#619B8A'},
-  {type: 'tired', label: '피곤', emoji: '🥱', color: '#8AA26B'},
+  {type: 'sadness', label: '슬픔', emoji: '😢', color: '#86B3D1'},
+  {type: 'anger', label: '화남', emoji: '😡', color: '#FFAAA6'},
+  {type: 'anxiety', label: '불안', emoji: '🥺', color: '#FCCA46'},
+  {type: 'calm', label: '평온', emoji: '😌', color: '#95D5B2'},
+  {type: 'tired', label: '피곤', emoji: '🥱', color: '#FED7AA'},
 ];
 
 export const CURRENT_USER: User = {id: 'user_me', nickname: '은정'};
