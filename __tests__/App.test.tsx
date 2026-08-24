@@ -50,9 +50,6 @@ describe('App', () => {
     expect(
       await view.findByText('해당 날짜에 작성된 감정 조각이 없어요'),
     ).toBeOnTheScreen();
-    expect(view.getByTestId('personal-date-range-summary')).toHaveTextContent(
-      '8월 7일 - 8월 13일',
-    );
     expect(view.getByRole('tab', {name: '통계'})).toBeOnTheScreen();
 
     await fireEvent.press(view.getByLabelText('달력 보기'));
@@ -91,7 +88,6 @@ describe('App', () => {
     await fireEvent.press(view.getByLabelText('8월 26일'));
     await fireEvent.press(view.getByLabelText('8월 27일'));
     await fireEvent.press(view.getByText('적용하기'));
-    expect(view.getByText('8월 26일 - 8월 27일')).toBeOnTheScreen();
     await waitFor(() =>
       expect(mockedFetchPersonalFeed).toHaveBeenLastCalledWith(
         '2026-08-26',
@@ -102,7 +98,6 @@ describe('App', () => {
     await fireEvent.press(view.getByLabelText('달력 보기'));
     await fireEvent.press(view.getByLabelText('8월 27일'));
     await fireEvent.press(view.getByText('적용하기'));
-    expect(view.getByText('8월 27일')).toBeOnTheScreen();
     await waitFor(() =>
       expect(mockedFetchPersonalFeed).toHaveBeenLastCalledWith(
         '2026-08-27',

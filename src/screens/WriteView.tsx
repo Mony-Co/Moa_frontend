@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -9,12 +9,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {Camera, Check, ImagePlus, Tag} from 'lucide-react-native';
-import {EmotionImage} from '../components/EmotionImage';
-import {EMOTIONS} from '../data/mockData';
-import {useApp} from '../state/AppContext';
-import {colors} from '../theme';
-import {EmotionType} from '../types';
+import { Camera, Check, ImagePlus, Tag, X } from 'lucide-react-native';
+import { EmotionImage } from '../components/EmotionImage';
+import { EMOTIONS } from '../data/mockData';
+import { useApp } from '../state/AppContext';
+import { updatePersonalPost } from '../services/personalFeed';
+import { colors } from '../theme';
+import { EmotionType } from '../types';
 
 const recommendedTags = [
   '해피',
@@ -28,59 +29,112 @@ const recommendedTags = [
 ];
 
 export function WriteView() {
-  const {currentTheme, selectedGroup, addPost} = useApp();
+  const {
+    currentTheme,
+    selectedGroup,
+    addPost,
+    editingPersonalPost,
+    clearPersonalPostEdit,
+    setActiveTab,
+  } = useApp();
   const [emotion, setEmotion] = useState<EmotionType | null>(null);
   const [content, setContent] = useState('');
   const [tagText, setTagText] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [photoUrl, setPhotoUrl] = useState<string | undefined>();
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const isPersonal = currentTheme === 'personal';
-  const accent = isPersonal
-    ? colors.personal.accent
-    : colors.friends.accent;
-  const accentBackground = {backgroundColor: accent};
-  const tags = Array.from(
-    new Set([
-      ...selectedTags,
-      ...tagText
-        .split(/[\s,]+/)
-        .map(tag => tag.replace(/^#/, '').trim())
-        .filter(Boolean),
-    ]),
-  ).slice(0, 8);
+  const isEditing = isPersonal && editingPersonalPost !== null;
+  const accent = isPersonal ? colors.personal.accent : colors.friends.accent;
+  const accentBackground = { backgroundColor: accent };
+  const tags = useMemo(
+    () => Array.from(new Set(selectedTags)).slice(0, 8),
+    [selectedTags],
+  );
 
-  const submit = () => {
-    if (!emotion) {
+  useEffect(() => {
+    if (!editingPersonalPost || !isPersonal) {
       return;
     }
-    addPost({emotion, content, tags});
-    setEmotion(null);
-    setContent('');
+    setEmotion(editingPersonalPost.emotion);
+    setContent(editingPersonalPost.content ?? '');
+    setSelectedTags(editingPersonalPost.tags);
     setTagText('');
-    setSelectedTags([]);
+    setPhotoUrl(editingPersonalPost.photoUrl);
+    setSubmitError(null);
+  }, [editingPersonalPost, isPersonal]);
+
+  const addTypedTags = () => {
+    const nextTags = tagText
+      .split(/[\s,]+/)
+      .map(tag => tag.replace(/^#/, '').trim())
+      .filter(Boolean);
+    if (nextTags.length === 0) {
+      return;
+    }
+    setSelectedTags(current =>
+      Array.from(new Set([...current, ...nextTags])).slice(0, 8),
+    );
+    setTagText('');
+  };
+
+  const submit = async () => {
+    if (!emotion) {
+      setSubmitError('감정을 하나 선택해 주세요.');
+      return;
+    }
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      if (isEditing && editingPersonalPost) {
+        await updatePersonalPost(editingPersonalPost.id, {
+          emotion,
+          content,
+          tags,
+          photoUrl,
+        });
+        clearPersonalPostEdit();
+        setActiveTab('feed');
+        return;
+      }
+      addPost({ emotion, content, tags });
+      setEmotion(null);
+      setContent('');
+      setTagText('');
+      setSelectedTags([]);
+      setPhotoUrl(undefined);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : '기록을 수정하지 못했어요.',
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          styles.personalContent,
-        ]}
+        contentContainerStyle={[styles.content, styles.personalContent]}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.titleRow}>
           <Text style={[styles.title, styles.personalTitle]}>
-            ✍ 오늘 하루 모아보기
+            {isEditing ? '✍ 기록 수정하기' : '✍ 오늘 하루 모아보기'}
           </Text>
-          <View style={[styles.themeBadge, {backgroundColor: `${accent}12`}]}>
+          <View style={[styles.themeBadge, { backgroundColor: `${accent}12` }]}>
             <Text
               style={[
                 styles.themeBadgeText,
                 styles.personalThemeBadgeText,
-                {color: accent},
-              ]}>
+                { color: accent },
+              ]}
+            >
               {isPersonal ? '나만의 기록' : `${selectedGroup?.name} 공유`}
             </Text>
           </View>
@@ -97,7 +151,7 @@ export function WriteView() {
                 key={item.type}
                 onPress={() => setEmotion(item.type)}
                 accessibilityRole="button"
-                accessibilityState={{selected}}
+                accessibilityState={{ selected }}
                 style={[
                   styles.emotion,
                   styles.personalEmotion,
@@ -105,15 +159,17 @@ export function WriteView() {
                     borderColor: accent,
                     backgroundColor: `${accent}12`,
                   },
-                ]}>
+                ]}
+              >
                 <EmotionImage emotion={item.type} size={34} />
                 <Text
                   style={[
                     styles.emotionLabel,
                     styles.personalEmotionLabel,
                     selected && styles.selectedEmotionLabel,
-                    selected && {color: accent},
-                  ]}>
+                    selected && { color: accent },
+                  ]}
+                >
                   {item.label}
                 </Text>
               </Pressable>
@@ -147,16 +203,22 @@ export function WriteView() {
           </Text>
         </View>
         <Pressable
-          accessibilityLabel="감정 사진 첨부하기"
-          style={[styles.photo, styles.personalPhoto]}>
+          accessibilityLabel={
+            photoUrl ? '첨부 사진 삭제하기' : '사진 첨부하기'
+          }
+          onPress={() => photoUrl && setPhotoUrl(undefined)}
+          style={[styles.photo, styles.personalPhoto]}
+        >
           <View style={[styles.photoIcon, styles.personalPhotoIcon]}>
             <ImagePlus size={19} color={colors.muted} />
           </View>
           <Text style={[styles.photoText, styles.personalPhotoText]}>
-            감정 사진 첨부하기
+            {photoUrl ? '첨부된 사진' : '사진 첨부하기'}
           </Text>
           <Text style={[styles.photoHint, styles.personalPhotoHint]}>
-            탭하여 사진을 선택해 주세요
+            {photoUrl
+              ? '탭하여 사진을 삭제할 수 있어요'
+              : '탭하여 사진을 선택해 주세요'}
           </Text>
         </Pressable>
 
@@ -172,18 +234,35 @@ export function WriteView() {
             placeholderTextColor="#B7BBB6"
             style={[styles.tagText, styles.personalTagText]}
           />
-          <Text style={[styles.addTag, styles.personalAddTag]}>
-            추가
-          </Text>
+          <Pressable onPress={addTypedTags} accessibilityLabel="태그 추가">
+            <Text style={[styles.addTag, styles.personalAddTag]}>추가</Text>
+          </Pressable>
         </View>
+        {tags.length > 0 ? (
+          <View style={styles.selectedTags}>
+            {tags.map(tag => (
+              <Pressable
+                key={tag}
+                onPress={() =>
+                  setSelectedTags(current =>
+                    current.filter(item => item !== tag),
+                  )
+                }
+                accessibilityLabel={`${tag} 태그 삭제`}
+                style={[styles.selectedTag, { borderColor: `${accent}55` }]}
+              >
+                <Text style={[styles.selectedTagText, { color: accent }]}>
+                  #{tag}
+                </Text>
+                <X size={10} color={accent} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <Text style={[styles.suggestionTitle, styles.personalSuggestionTitle]}>
           추천 태그
         </Text>
-        <View
-          style={[
-            styles.recommendedTags,
-            styles.personalRecommendedTags,
-          ]}>
+        <View style={[styles.recommendedTags, styles.personalRecommendedTags]}>
           {recommendedTags.map(tag => {
             const selected = selectedTags.includes(tag);
             return (
@@ -203,13 +282,15 @@ export function WriteView() {
                     borderColor: accent,
                     backgroundColor: `${accent}10`,
                   },
-                ]}>
+                ]}
+              >
                 <Text
                   style={[
                     styles.recommendedTagText,
                     styles.personalRecommendedTagText,
-                    selected && {color: accent},
-                  ]}>
+                    selected && { color: accent },
+                  ]}
+                >
                   #{tag}
                 </Text>
               </Pressable>
@@ -218,18 +299,28 @@ export function WriteView() {
         </View>
 
         <Pressable
-          disabled={!emotion}
+          disabled={!emotion || isSubmitting}
           onPress={submit}
           style={[
             styles.submit,
             styles.personalSubmit,
-            emotion ? accentBackground : styles.submitDisabled,
-          ]}>
+            emotion && !isSubmitting ? accentBackground : styles.submitDisabled,
+          ]}
+        >
           <Check size={14} color={colors.white} />
           <Text style={[styles.submitText, styles.personalSubmitText]}>
-            {isPersonal ? '기록 모으기' : '친구들과 공유하기'}
+            {isSubmitting
+              ? '저장 중...'
+              : isEditing
+              ? '기록 수정하기'
+              : isPersonal
+              ? '기록 모으기'
+              : '친구들과 공유하기'}
           </Text>
         </Pressable>
+        {submitError ? (
+          <Text style={styles.submitError}>{submitError}</Text>
+        ) : null}
 
         <View style={[styles.privacy, styles.personalPrivacy]}>
           <Camera size={11} color={colors.muted} />
@@ -245,17 +336,17 @@ export function WriteView() {
 }
 
 const styles = StyleSheet.create({
-  flex: {flex: 1},
-  content: {paddingHorizontal: 13, paddingTop: 15, paddingBottom: 25},
-  titleRow: {flexDirection: 'row', alignItems: 'center'},
-  title: {fontSize: 13, fontWeight: '900', color: colors.ink},
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 13, paddingTop: 15, paddingBottom: 25 },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
+  title: { fontSize: 13, fontWeight: '900', color: colors.ink },
   themeBadge: {
     marginLeft: 7,
     paddingHorizontal: 7,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  themeBadgeText: {fontSize: 7, fontWeight: '800'},
+  themeBadgeText: { fontSize: 7, fontWeight: '800' },
   label: {
     marginTop: 15,
     marginBottom: 8,
@@ -263,7 +354,7 @@ const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: '800',
   },
-  emotions: {flexDirection: 'row', gap: 5},
+  emotions: { flexDirection: 'row', gap: 5 },
   emotion: {
     flex: 1,
     height: 54,
@@ -274,8 +365,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emotionLabel: {marginTop: 3, fontSize: 6, color: colors.muted},
-  selectedEmotionLabel: {fontWeight: '900'},
+  emotionLabel: { marginTop: 3, fontSize: 6, color: colors.muted },
+  selectedEmotionLabel: { fontWeight: '900' },
   textArea: {
     minHeight: 115,
     padding: 12,
@@ -300,7 +391,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  photoPolicy: {marginTop: 15, fontSize: 6, color: colors.muted},
+  photoPolicy: { marginTop: 15, fontSize: 6, color: colors.muted },
   photo: {
     height: 76,
     borderRadius: 9,
@@ -325,7 +416,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#767A76',
   },
-  photoHint: {marginTop: 3, fontSize: 6, color: '#ACB0AC'},
+  photoHint: { marginTop: 3, fontSize: 6, color: '#ACB0AC' },
   tagInput: {
     height: 35,
     paddingHorizontal: 9,
@@ -336,9 +427,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E6E1',
   },
-  tagText: {flex: 1, marginLeft: 6, fontSize: 8, color: colors.ink},
-  addTag: {fontSize: 8, fontWeight: '800', color: colors.ink},
-  suggestionTitle: {marginTop: 8, fontSize: 7, color: colors.muted},
+  tagText: { flex: 1, marginLeft: 6, fontSize: 8, color: colors.ink },
+  addTag: { fontSize: 8, fontWeight: '800', color: colors.ink },
+  selectedTags: {
+    marginTop: 7,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  selectedTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderWidth: 1,
+    borderRadius: 8,
+    backgroundColor: colors.white,
+  },
+  selectedTagText: { fontSize: 7, fontWeight: '800' },
+  suggestionTitle: { marginTop: 8, fontSize: 7, color: colors.muted },
   recommendedTags: {
     marginTop: 6,
     flexDirection: 'row',
@@ -353,7 +461,7 @@ const styles = StyleSheet.create({
     borderColor: '#EAEBE8',
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
-  recommendedTagText: {fontSize: 6, color: '#858985'},
+  recommendedTagText: { fontSize: 6, color: '#858985' },
   submit: {
     height: 40,
     marginTop: 18,
@@ -363,8 +471,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 5,
   },
-  submitDisabled: {backgroundColor: '#E3E4E0'},
-  submitText: {fontSize: 9, fontWeight: '900', color: colors.white},
+  submitDisabled: { backgroundColor: '#E3E4E0' },
+  submitText: { fontSize: 9, fontWeight: '900', color: colors.white },
+  submitError: {
+    marginTop: 8,
+    textAlign: 'center',
+    fontSize: 8,
+    color: '#DC5A68',
+  },
   privacy: {
     marginTop: 8,
     flexDirection: 'row',
@@ -372,30 +486,36 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  privacyText: {fontSize: 6, color: colors.muted},
-  personalContent: {paddingHorizontal: 16, paddingTop: 19, paddingBottom: 32},
-  personalTitle: {fontSize: 15},
-  personalThemeBadgeText: {fontSize: 8},
-  personalLabel: {marginTop: 18, marginBottom: 9, fontSize: 10},
-  personalEmotions: {gap: 6},
-  personalEmotion: {height: 66, borderRadius: 12},
-  personalEmotionLabel: {marginTop: 4, fontSize: 8},
-  personalTextArea: {minHeight: 132, padding: 14, fontSize: 11, lineHeight: 18},
-  personalCounter: {marginTop: -19, fontSize: 7},
-  personalPhotoPolicy: {fontSize: 7},
-  personalPhoto: {height: 88, borderRadius: 11},
-  personalPhotoIcon: {width: 33, height: 33, borderRadius: 17},
-  personalPhotoText: {fontSize: 9},
-  personalPhotoHint: {fontSize: 7},
-  personalTagInput: {height: 42, borderRadius: 10, paddingHorizontal: 11},
-  personalTagText: {fontSize: 10},
-  personalAddTag: {fontSize: 10},
-  personalSuggestionTitle: {marginTop: 10, fontSize: 8},
-  personalRecommendedTags: {marginTop: 7, gap: 6},
-  personalRecommendedTag: {paddingHorizontal: 9, paddingVertical: 5},
-  personalRecommendedTagText: {fontSize: 8},
-  personalSubmit: {height: 48, marginTop: 22, borderRadius: 11},
-  personalSubmitText: {fontSize: 11},
-  personalPrivacy: {marginTop: 10, gap: 5},
-  personalPrivacyText: {fontSize: 7},
+  privacyText: { fontSize: 6, color: colors.muted },
+  personalContent: { paddingHorizontal: 16, paddingTop: 19, paddingBottom: 32 },
+  personalTitle: { fontSize: 15 },
+  personalThemeBadgeText: { fontSize: 8 },
+  personalLabel: { marginTop: 18, marginBottom: 9, fontSize: 10 },
+  personalEmotions: { gap: 6 },
+  personalEmotion: { height: 66, borderRadius: 12 },
+  personalEmotionLabel: { marginTop: 4, fontSize: 8 },
+  personalTextArea: {
+    minHeight: 132,
+    padding: 14,
+    fontSize: 11,
+    lineHeight: 18,
+  },
+  personalCounter: { marginTop: -19, fontSize: 7 },
+  personalPhotoPolicy: { fontSize: 7 },
+  personalPhoto: { height: 88, borderRadius: 11 },
+  personalPhotoIcon: { width: 33, height: 33, borderRadius: 17 },
+  personalPhotoText: { fontSize: 9 },
+  personalPhotoHint: { fontSize: 7 },
+  personalTagInput: { height: 42, borderRadius: 10, paddingHorizontal: 11 },
+  personalTagText: { fontSize: 10 },
+  personalAddTag: { fontSize: 10 },
+  personalSelectedTags: { marginTop: 8, gap: 6 },
+  personalSuggestionTitle: { marginTop: 10, fontSize: 8 },
+  personalRecommendedTags: { marginTop: 7, gap: 6 },
+  personalRecommendedTag: { paddingHorizontal: 9, paddingVertical: 5 },
+  personalRecommendedTagText: { fontSize: 8 },
+  personalSubmit: { height: 48, marginTop: 22, borderRadius: 11 },
+  personalSubmitText: { fontSize: 11 },
+  personalPrivacy: { marginTop: 10, gap: 5 },
+  personalPrivacyText: { fontSize: 7 },
 });

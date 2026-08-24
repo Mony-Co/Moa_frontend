@@ -1,5 +1,5 @@
-import {EmotionType, Post} from '../types';
-import {apiRequest} from './apiClient';
+import { EmotionType, Post } from '../types';
+import { apiRequest } from './apiClient';
 
 interface PersonalFeedApiResponse {
   startDate: string;
@@ -16,18 +16,26 @@ interface PersonalFeedPostApiResponse {
   };
   emotionCode: string;
   content: string | null;
+  photoUrl: string | null;
   tags: string[];
   recordDate: string;
   createdAt: string;
+  representative: boolean;
 }
 
 const emotionTypeByCode: Record<string, EmotionType> = {
   JOY: 'joy',
+  기쁨: 'joy',
   SADNESS: 'sadness',
+  슬픔: 'sadness',
   ANGER: 'anger',
+  화남: 'anger',
   ANXIETY: 'anxiety',
+  불안: 'anxiety',
   CALM: 'calm',
+  평온: 'calm',
   TIRED: 'tired',
+  피곤: 'tired',
 };
 
 function toEmotionType(emotionCode: string): EmotionType {
@@ -51,10 +59,54 @@ export async function fetchPersonalFeed(
     },
     emotion: toEmotionType(post.emotionCode),
     content: post.content ?? undefined,
+    photoUrl: post.photoUrl ?? undefined,
     tags: post.tags,
     createdAt: post.createdAt,
     recordDate: post.recordDate,
+    representative: post.representative,
     type: 'personal',
-    reactions: {like: [], support: [], hug: []},
+    reactions: { like: [], support: [], hug: [] },
   }));
+}
+
+export interface PersonalPostUpdateInput {
+  emotion: EmotionType;
+  content: string;
+  tags: string[];
+  photoUrl?: string;
+}
+
+export async function updatePersonalPost(
+  postId: string,
+  input: PersonalPostUpdateInput,
+) {
+  await apiRequest<void>(`/personal-feed/posts/${postId}`, {
+    method: 'PATCH',
+    body: {
+      emotionCode: input.emotion,
+      content: input.content,
+      tags: input.tags,
+      photoUrl: input.photoUrl ?? null,
+    },
+  });
+}
+
+export async function selectRepresentativeEmotion(postId: string) {
+  await apiRequest<void>(
+    `/personal-feed/posts/${postId}/representative-emotion`,
+    { method: 'PUT' },
+  );
+}
+
+export async function clearRepresentativeEmotion(postId: string) {
+  await apiRequest<void>(
+    `/personal-feed/posts/${postId}/representative-emotion`,
+    { method: 'DELETE' },
+  );
+}
+
+export async function deletePersonalPost(postId: string) {
+  await apiRequest<void>(`/personal-feed/posts/${postId}`, {
+    method: 'DELETE',
+  });
 }

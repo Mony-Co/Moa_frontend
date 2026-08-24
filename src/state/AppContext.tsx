@@ -51,8 +51,12 @@ interface AppContextValue {
   setActiveTab: (tab: AppTab) => void;
   selectGroup: (groupId: string) => void;
   addPost: (input: NewPostInput) => void;
+  editingPersonalPost: Post | null;
+  beginPersonalPostEdit: (post: Post) => void;
+  clearPersonalPostEdit: () => void;
   toggleRepresentativeEmotion: (post: Post) => void;
   clearRepresentativeEmotion: (recordDate: string) => void;
+  syncRepresentativeEmotions: (posts: Post[]) => void;
   toggleReaction: (postId: string, reaction: ReactionType) => void;
   createGroup: (name: string) => void;
   joinGroup: (inviteCode: string) => string;
@@ -60,7 +64,7 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-export function AppProvider({children}: PropsWithChildren) {
+export function AppProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(null);
   const [currentTheme, setCurrentTheme] = useState<ThemeMode>('personal');
   const [hasSelectedInitialTheme, setHasSelectedInitialTheme] = useState(false);
@@ -74,6 +78,9 @@ export function AppProvider({children}: PropsWithChildren) {
   const [representativeEmotions, setRepresentativeEmotions] = useState<
     Record<string, RepresentativeEmotion>
   >({});
+  const [editingPersonalPost, setEditingPersonalPost] = useState<Post | null>(
+    null,
+  );
 
   const selectedGroup =
     groups.find(group => group.id === selectedGroupId) ?? null;
@@ -87,17 +94,20 @@ export function AppProvider({children}: PropsWithChildren) {
   const logout = useCallback(() => {
     setUser(null);
     setHasSelectedInitialTheme(false);
+    setEditingPersonalPost(null);
     setActiveTabState('feed');
   }, []);
 
   const selectInitialTheme = useCallback((theme: ThemeMode) => {
     setCurrentTheme(theme);
     setHasSelectedInitialTheme(true);
+    setEditingPersonalPost(null);
     setActiveTabState('feed');
   }, []);
 
   const changeTheme = useCallback((theme: ThemeMode) => {
     setCurrentTheme(theme);
+    setEditingPersonalPost(null);
     setActiveTabState('feed');
   }, []);
 
@@ -108,6 +118,9 @@ export function AppProvider({children}: PropsWithChildren) {
         (currentTheme === 'friends' && tab === 'stats')
       ) {
         return;
+      }
+      if (tab !== 'write') {
+        setEditingPersonalPost(null);
       }
       setActiveTabState(tab);
     },
@@ -120,7 +133,7 @@ export function AppProvider({children}: PropsWithChildren) {
   }, []);
 
   const addPost = useCallback(
-    ({emotion, content, tags}: NewPostInput) => {
+    ({ emotion, content, tags }: NewPostInput) => {
       if (!user) {
         return;
       }
@@ -135,16 +148,28 @@ export function AppProvider({children}: PropsWithChildren) {
         type: isPersonal
           ? 'personal'
           : content.trim()
-            ? 'friend_post'
-            : 'friend_emotion',
+          ? 'friend_post'
+          : 'friend_emotion',
         groupId: isPersonal ? undefined : selectedGroupId,
-        reactions: {like: [], support: [], hug: []},
+        reactions: { like: [], support: [], hug: [] },
       };
       setPosts(current => [nextPost, ...current]);
       setActiveTabState('feed');
     },
     [currentTheme, selectedGroupId, user],
   );
+
+  const beginPersonalPostEdit = useCallback((post: Post) => {
+    if (post.type !== 'personal') {
+      return;
+    }
+    setEditingPersonalPost(post);
+    setActiveTabState('write');
+  }, []);
+
+  const clearPersonalPostEdit = useCallback(() => {
+    setEditingPersonalPost(null);
+  }, []);
 
   const toggleRepresentativeEmotion = useCallback((post: Post) => {
     if (post.type !== 'personal') {
@@ -153,13 +178,13 @@ export function AppProvider({children}: PropsWithChildren) {
     const recordDate = (post.recordDate ?? post.createdAt).slice(0, 10);
     setRepresentativeEmotions(current => {
       if (current[recordDate]?.postId === post.id) {
-        const remainingEmotions = {...current};
+        const remainingEmotions = { ...current };
         delete remainingEmotions[recordDate];
         return remainingEmotions;
       }
       return {
         ...current,
-        [recordDate]: {postId: post.id, emotion: post.emotion},
+        [recordDate]: { postId: post.id, emotion: post.emotion },
       };
     });
   }, []);
@@ -169,10 +194,24 @@ export function AppProvider({children}: PropsWithChildren) {
       if (!current[recordDate]) {
         return current;
       }
-      const remainingEmotions = {...current};
+      const remainingEmotions = { ...current };
       delete remainingEmotions[recordDate];
       return remainingEmotions;
     });
+  }, []);
+
+  const syncRepresentativeEmotions = useCallback((nextPosts: Post[]) => {
+    const nextRepresentativeEmotions = nextPosts.reduce<
+      Record<string, RepresentativeEmotion>
+    >((current, post) => {
+      if (!post.representative || post.type !== 'personal') {
+        return current;
+      }
+      const recordDate = (post.recordDate ?? post.createdAt).slice(0, 10);
+      current[recordDate] = { postId: post.id, emotion: post.emotion };
+      return current;
+    }, {});
+    setRepresentativeEmotions(nextRepresentativeEmotions);
   }, []);
 
   const toggleReaction = useCallback(
@@ -193,7 +232,7 @@ export function AppProvider({children}: PropsWithChildren) {
           if (!post.reactions[reaction].includes(user.id)) {
             nextReactions[reaction] = [...nextReactions[reaction], user.id];
           }
-          return {...post, reactions: nextReactions};
+          return { ...post, reactions: nextReactions };
         }),
       );
     },
@@ -237,7 +276,7 @@ export function AppProvider({children}: PropsWithChildren) {
       setGroups(current =>
         current.map(group =>
           group.id === target.id
-            ? {...group, members: [...group.members, user]}
+            ? { ...group, members: [...group.members, user] }
             : group,
         ),
       );
@@ -265,8 +304,12 @@ export function AppProvider({children}: PropsWithChildren) {
       setActiveTab,
       selectGroup,
       addPost,
+      editingPersonalPost,
+      beginPersonalPostEdit,
+      clearPersonalPostEdit,
       toggleRepresentativeEmotion,
       clearRepresentativeEmotion,
+      syncRepresentativeEmotions,
       toggleReaction,
       createGroup,
       joinGroup,
@@ -288,8 +331,12 @@ export function AppProvider({children}: PropsWithChildren) {
       setActiveTab,
       selectGroup,
       addPost,
+      editingPersonalPost,
+      beginPersonalPostEdit,
+      clearPersonalPostEdit,
       toggleRepresentativeEmotion,
       clearRepresentativeEmotion,
+      syncRepresentativeEmotions,
       toggleReaction,
       createGroup,
       joinGroup,

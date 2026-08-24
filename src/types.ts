@@ -34,6 +34,8 @@ export interface Post {
   author: User;
   emotion: EmotionType;
   content?: string;
+  photoUrl?: string;
+  representative?: boolean;
   tags: string[];
   createdAt: string;
   recordDate?: string;
