@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,106 +12,34 @@ import {
 import { Camera, Check, ImagePlus, Tag, X } from 'lucide-react-native';
 import { EmotionImage } from '../components/EmotionImage';
 import { EMOTIONS } from '../data/mockData';
-import { useApp } from '../state/AppContext';
-import { updatePersonalPost } from '../services/personalFeed';
+import {useRecordForm} from '../features/recording/hooks/useRecordForm';
+import {recommendedTags} from '../features/recording/model/tags';
 import { colors } from '../theme';
-import { EmotionType } from '../types';
-
-const recommendedTags = [
-  '해피',
-  '일상',
-  '친구',
-  '퇴근',
-  '맛집',
-  '운동',
-  '여행',
-  '힐링',
-];
 
 export function WriteView() {
   const {
-    currentTheme,
+    content,
+    emotion,
+    isEditing,
+    isPersonal,
+    isSubmitting,
+    photoUrl,
     selectedGroup,
-    addPost,
-    editingPersonalPost,
-    clearPersonalPostEdit,
-    setActiveTab,
-  } = useApp();
-  const [emotion, setEmotion] = useState<EmotionType | null>(null);
-  const [content, setContent] = useState('');
-  const [tagText, setTagText] = useState('');
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [photoUrl, setPhotoUrl] = useState<string | undefined>();
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const isPersonal = currentTheme === 'personal';
-  const isEditing = isPersonal && editingPersonalPost !== null;
+    selectedTags,
+    setContent,
+    setEmotion,
+    setPhotoUrl,
+    setTagText,
+    submit,
+    submitError,
+    tagText,
+    tags,
+    addTypedTags,
+    removeTag,
+    toggleTag,
+  } = useRecordForm();
   const accent = isPersonal ? colors.personal.accent : colors.friends.accent;
   const accentBackground = { backgroundColor: accent };
-  const tags = useMemo(
-    () => Array.from(new Set(selectedTags)).slice(0, 8),
-    [selectedTags],
-  );
-
-  useEffect(() => {
-    if (!editingPersonalPost || !isPersonal) {
-      return;
-    }
-    setEmotion(editingPersonalPost.emotion);
-    setContent(editingPersonalPost.content ?? '');
-    setSelectedTags(editingPersonalPost.tags);
-    setTagText('');
-    setPhotoUrl(editingPersonalPost.photoUrl);
-    setSubmitError(null);
-  }, [editingPersonalPost, isPersonal]);
-
-  const addTypedTags = () => {
-    const nextTags = tagText
-      .split(/[\s,]+/)
-      .map(tag => tag.replace(/^#/, '').trim())
-      .filter(Boolean);
-    if (nextTags.length === 0) {
-      return;
-    }
-    setSelectedTags(current =>
-      Array.from(new Set([...current, ...nextTags])).slice(0, 8),
-    );
-    setTagText('');
-  };
-
-  const submit = async () => {
-    if (!emotion) {
-      setSubmitError('감정을 하나 선택해 주세요.');
-      return;
-    }
-    setSubmitError(null);
-    setIsSubmitting(true);
-    try {
-      if (isEditing && editingPersonalPost) {
-        await updatePersonalPost(editingPersonalPost.id, {
-          emotion,
-          content,
-          tags,
-          photoUrl,
-        });
-        clearPersonalPostEdit();
-        setActiveTab('feed');
-        return;
-      }
-      addPost({ emotion, content, tags });
-      setEmotion(null);
-      setContent('');
-      setTagText('');
-      setSelectedTags([]);
-      setPhotoUrl(undefined);
-    } catch (error) {
-      setSubmitError(
-        error instanceof Error ? error.message : '기록을 수정하지 못했어요.',
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <KeyboardAvoidingView
@@ -244,9 +172,7 @@ export function WriteView() {
               <Pressable
                 key={tag}
                 onPress={() =>
-                  setSelectedTags(current =>
-                    current.filter(item => item !== tag),
-                  )
+                  removeTag(tag)
                 }
                 accessibilityLabel={`${tag} 태그 삭제`}
                 style={[styles.selectedTag, { borderColor: `${accent}55` }]}
@@ -269,11 +195,7 @@ export function WriteView() {
               <Pressable
                 key={tag}
                 onPress={() =>
-                  setSelectedTags(current =>
-                    current.includes(tag)
-                      ? current.filter(item => item !== tag)
-                      : [...current, tag],
-                  )
+                  toggleTag(tag)
                 }
                 style={[
                   styles.recommendedTag,

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {
   Modal,
   Pressable,
@@ -18,29 +18,24 @@ import {
   UsersRound,
   X,
 } from 'lucide-react-native';
-import {useApp} from '../state/AppContext';
+import {useGroupManagement} from '../features/groups/hooks/useGroupManagement';
 import {colors} from '../theme';
 
 export function GroupView() {
-  const {groups, selectedGroup, selectGroup, createGroup, joinGroup} = useApp();
-  const [groupName, setGroupName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-  const [message, setMessage] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
-
-  const handleCreate = () => {
-    if (!groupName.trim()) {
-      return;
-    }
-    createGroup(groupName);
-    setGroupName('');
-    setCreateOpen(false);
-  };
-
-  const handleJoin = () => {
-    setMessage(joinGroup(inviteCode));
-    setInviteCode('');
-  };
+  const {
+    createOpen,
+    groupName,
+    groups,
+    handleCreate,
+    handleJoin,
+    inviteCode,
+    message,
+    selectedGroup,
+    selectGroup,
+    setCreateOpen,
+    setGroupName,
+    setInviteCode,
+  } = useGroupManagement();
 
   return (
     <>

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {
   Modal,
   Pressable,
@@ -9,22 +9,19 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {
-  BarChart3,
-  BookHeart,
   CalendarDays,
   Check,
   ChevronDown,
   LogOut,
   Menu,
   Pencil,
-  Plus,
   UserRound,
   UsersRound,
   X,
 } from 'lucide-react-native';
-import {useApp} from '../state/AppContext';
+import {useMainScreen} from '../features/app-shell/hooks/useMainScreen';
 import {colors} from '../theme';
-import {AppTab, ThemeMode} from '../types';
+import {ThemeMode} from '../types';
 import {FeedView} from './FeedView';
 import {GroupView} from './GroupView';
 import {StatsView} from './StatsView';
@@ -32,7 +29,6 @@ import {WriteView} from './WriteView';
 
 export function MainScreen() {
   const {
-    user,
     currentTheme,
     activeTab,
     selectedGroup,
@@ -41,30 +37,21 @@ export function MainScreen() {
     changeTheme,
     selectGroup,
     logout,
-  } = useApp();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [groupPickerOpen, setGroupPickerOpen] = useState(false);
-  const [profileEditing, setProfileEditing] = useState(false);
-  const [personalCalendarOpen, setPersonalCalendarOpen] = useState(false);
-  const [nickname, setNickname] = useState(user?.nickname ?? '은정');
-  const isPersonal = currentTheme === 'personal';
+    groupPickerOpen,
+    isPersonal,
+    menuOpen,
+    nickname,
+    personalCalendarOpen,
+    profileEditing,
+    setGroupPickerOpen,
+    setMenuOpen,
+    setNickname,
+    setPersonalCalendarOpen,
+    setProfileEditing,
+    switchTheme,
+    tabs,
+  } = useMainScreen();
   const palette = isPersonal ? colors.personal : colors.friends;
-  const tabs: Array<{
-    id: AppTab;
-    label: string;
-    icon: typeof BookHeart;
-  }> = [
-    {id: 'feed', label: '피드', icon: BookHeart},
-    {id: 'write', label: '기록 작성', icon: Plus},
-    isPersonal
-      ? {id: 'stats', label: '통계', icon: BarChart3}
-      : {id: 'group', label: '그룹 관리', icon: UsersRound},
-  ];
-
-  const switchTheme = (theme: ThemeMode) => {
-    changeTheme(theme);
-    setMenuOpen(false);
-  };
 
   return (
     <SafeAreaView
