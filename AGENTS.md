@@ -17,7 +17,7 @@ Moa(모아)는 개인 감정 기록과 친구 그룹 내 감정 공유를 제공
 
 ## 기능 구조 필수 기준
 
-- `Moa-frontend/**`의 기능 구현, 리팩터링, 화면·상태·API 호출·테스트 변경은 시작 전에 `C:/Users/PC/Desktop/work/Moa/.codex/skills/implement-frontend-feature/SKILL.md`를 처음부터 끝까지 읽고 따른다.
+- `Moa-frontend/**`의 기능 구현, 리팩터링, 화면·상태·API 호출·테스트 변경은 시작 전에 `C:/Users/PC/Desktop/work/Moa/Moa-frontend/.codex/skills/implement-frontend-feature/SKILL.md`를 처음부터 끝까지 읽고 따른다.
 - 새 기능은 백엔드 계층을 복제하지 않고 `features/<feature>/`의 `api/`, `components/`, `hooks/`, `model/` 경계를 우선 검토한다. 화면은 해당 기능을 조합하는 진입점으로 유지한다.
 - 기능 하나에서만 쓰는 UI·상태·규칙은 공용 폴더나 전역 상태에 올리지 않는다. 두 기능 이상에서 재사용되는 도메인 비의존 UI만 `components/`로 올린다.
 - 프론트엔드 개발 작업을 시작할 때는 `commentary` 채널에 이 기준을 적용한다는 사실과 이유를 짧게 알린다.
