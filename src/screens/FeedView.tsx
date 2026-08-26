@@ -8,6 +8,7 @@ import {
   Keyboard,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -72,6 +73,7 @@ export function FeedView({
     draftYear,
     handleRepresentativeClear,
     handleRepresentativeSelect,
+    isPersonalFeedRefreshing,
     loadPersonalFeed,
     openPostMenuId,
     personalFeedError,
@@ -81,6 +83,7 @@ export function FeedView({
     postActionPending,
     representativeActionError,
     requestPostDelete,
+    refreshPersonalFeed,
     selectPreset,
     selectRangeDay,
     setDeletingPost,
@@ -117,9 +120,20 @@ export function FeedView({
         onTouchStart={() => setOpenPostMenuId(null)}
       >
         <ScrollView
+          testID="personal-feed-scroll"
           style={styles.scroll}
-          contentContainerStyle={styles.personalContent}
+          contentContainerStyle={[
+            styles.personalContent,
+            isPersonalFeedRefreshing && styles.personalContentRefreshing,
+          ]}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isPersonalFeedRefreshing}
+              onRefresh={refreshPersonalFeed}
+              tintColor={colors.personal.accent}
+            />
+          }
         >
           {personalFeedStatus === 'loading' ? (
             <PersonalFeedLoading />
@@ -155,6 +169,14 @@ export function FeedView({
           ) : (
             <PersonalFeedNoResults />
           )}
+          {personalFeedStatus === 'ready' && personalFeedError ? (
+            <Text
+              accessibilityRole="alert"
+              style={styles.personalFeedRefreshError}
+            >
+              {personalFeedError}
+            </Text>
+          ) : null}
           {representativeActionError ? (
             <Text style={styles.representativeActionError}>
               {representativeActionError}
@@ -1047,6 +1069,7 @@ const styles = StyleSheet.create({
   personalRoot: { flex: 1 },
   scroll: { flex: 1 },
   personalContent: { paddingTop: 12, paddingBottom: 24 },
+  personalContentRefreshing: { paddingTop: 56 },
   friendContent: { paddingTop: 9, paddingBottom: 20 },
   dateStrip: {
     minHeight: 46,
@@ -1529,6 +1552,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.personal.accent,
   },
   retryButtonText: { fontSize: 8, fontWeight: '900', color: colors.white },
+  personalFeedRefreshError: {
+    marginHorizontal: 16,
+    marginTop: 2,
+    fontSize: 9,
+    textAlign: 'center',
+    color: '#DC5A68',
+  },
   representativeActionError: {
     marginHorizontal: 16,
     marginTop: 2,

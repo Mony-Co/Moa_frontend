@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   clearRepresentativeEmotion as clearRepresentativeEmotionRequest,
   deletePersonalPost,
@@ -47,6 +47,9 @@ export function usePersonalFeed({
   const [personalFeedError, setPersonalFeedError] = useState<string | null>(
     null,
   );
+  const [isPersonalFeedRefreshing, setIsPersonalFeedRefreshing] =
+    useState(false);
+  const personalFeedRefreshingRef = useRef(false);
   const [period, setPeriod] = useState<PeriodType>('week');
   const [rangeStart, setRangeStart] = useState(initialRange.start);
   const [rangeEnd, setRangeEnd] = useState(initialRange.end);
@@ -134,6 +137,31 @@ export function usePersonalFeed({
     }
   }, [rangeEnd, rangeStart, syncRepresentativeEmotions]);
 
+  const refreshPersonalFeed = useCallback(async () => {
+    if (personalFeedRefreshingRef.current) {
+      return;
+    }
+
+    personalFeedRefreshingRef.current = true;
+    setIsPersonalFeedRefreshing(true);
+    setPersonalFeedError(null);
+
+    try {
+      const nextPosts = await fetchPersonalFeed(rangeStart, rangeEnd);
+      setPersonalPosts(nextPosts);
+      syncRepresentativeEmotions(nextPosts);
+    } catch (error) {
+      setPersonalFeedError(
+        error instanceof Error
+          ? error.message
+          : '개인 피드를 새로고침하지 못했습니다.',
+      );
+    } finally {
+      personalFeedRefreshingRef.current = false;
+      setIsPersonalFeedRefreshing(false);
+    }
+  }, [rangeEnd, rangeStart, syncRepresentativeEmotions]);
+
   useEffect(() => {
     if (enabled) {
       loadPersonalFeed();
@@ -213,6 +241,7 @@ export function usePersonalFeed({
     draftYear,
     handleRepresentativeClear,
     handleRepresentativeSelect,
+    isPersonalFeedRefreshing,
     loadPersonalFeed,
     openPostMenuId,
     personalFeedError,
@@ -222,6 +251,7 @@ export function usePersonalFeed({
     postActionPending,
     representativeActionError,
     requestPostDelete,
+    refreshPersonalFeed,
     selectPreset,
     selectRangeDay,
     setDeletingPost,

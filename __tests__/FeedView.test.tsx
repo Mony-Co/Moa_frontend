@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import { FeedView } from '../src/screens/FeedView';
 import {
   clearRepresentativeEmotion,
@@ -68,6 +68,60 @@ describe('FeedView', () => {
     ).toHaveTextContent('8월 10일');
     expect(view.getAllByTestId('personal-date-section')).toHaveLength(2);
     expect(view.queryByTestId('personal-date-range-summary')).toBeNull();
+  });
+
+  it('개인 피드 목록을 당겨서 새로고침한다', async () => {
+    mockedFetchPersonalFeed.mockResolvedValue([
+      createPersonalPost(
+        'personal-before-refresh',
+        '2026-08-12',
+        '새로고침 전 기록',
+      ),
+    ]);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+
+    await view.findByText('새로고침 전 기록');
+    const requestCountBeforeRefresh = mockedFetchPersonalFeed.mock.calls.length;
+    let resolveRefresh: (posts: Post[]) => void = () => undefined;
+    mockedFetchPersonalFeed.mockImplementationOnce(
+      () =>
+        new Promise<Post[]>(resolve => {
+          resolveRefresh = resolve;
+        }),
+    );
+    const refreshControl = view.getByTestId('personal-feed-scroll').props
+      .refreshControl;
+    let refreshPromise: Promise<void> | undefined;
+    await act(async () => {
+      refreshPromise = refreshControl.props.onRefresh();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(
+        view.getByTestId('personal-feed-scroll').props.contentContainerStyle,
+      ).toEqual(
+        expect.arrayContaining([expect.objectContaining({paddingTop: 56})]),
+      );
+    });
+    await act(async () => {
+      resolveRefresh([
+        createPersonalPost(
+          'personal-after-refresh',
+          '2026-08-12',
+          '새로고침 후 기록',
+        ),
+      ]);
+      await refreshPromise;
+    });
+
+    await waitFor(() => {
+      expect(mockedFetchPersonalFeed).toHaveBeenCalledTimes(
+        requestCountBeforeRefresh + 1,
+      );
+      expect(view.getByText('새로고침 후 기록')).toBeOnTheScreen();
+    });
   });
 
   it('조회 기간의 연월을 직접 입력하거나 목록에서 선택해 변경한다', async () => {

@@ -76,6 +76,18 @@ export interface PersonalPostUpdateInput {
   photoUrl?: string;
 }
 
+export async function createPersonalPost(input: PersonalPostUpdateInput) {
+  return apiRequest<number>('/personal-feed/posts', {
+    method: 'POST',
+    body: {
+      emotionCode: input.emotion,
+      content: input.content,
+      tags: input.tags,
+      photoUrl: input.photoUrl ?? null,
+    },
+  });
+}
+
 export async function updatePersonalPost(
   postId: string,
   input: PersonalPostUpdateInput,

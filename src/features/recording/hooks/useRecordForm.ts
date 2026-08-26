@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {updatePersonalPost} from '../../../services/personalFeed';
+import {createPersonalPost, updatePersonalPost} from '../../../services/personalFeed';
 import {useApp} from '../../../state/AppContext';
 import {EmotionType} from '../../../types';
 import {normalizeTags, parseTags} from '../model/tags';
@@ -84,11 +84,17 @@ export function useRecordForm() {
         setActiveTab('feed');
         return;
       }
+      if (isPersonal) {
+        await createPersonalPost({emotion, content, tags, photoUrl});
+        clearForm();
+        setActiveTab('feed');
+        return;
+      }
       addPost({emotion, content, tags});
       clearForm();
     } catch (error) {
       setSubmitError(
-        error instanceof Error ? error.message : '기록을 수정하지 못했어요.',
+        error instanceof Error ? error.message : '기록을 저장하지 못했어요.',
       );
     } finally {
       setIsSubmitting(false);
