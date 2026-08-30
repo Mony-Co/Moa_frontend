@@ -116,7 +116,7 @@ describe('App', () => {
 
     await fireEvent.press(view.getByText('카카오 로그인'));
     await fireEvent.press(view.getByText('시작하기'));
-    await fireEvent.press(view.getByText('친구 피드 모드'));
+    await fireEvent.press(view.getByText('친구 테마'));
 
     expect(await view.findByText('공유 피드')).toBeOnTheScreen();
     expect(view.getByText('질문 답변')).toBeOnTheScreen();
@@ -145,7 +145,7 @@ describe('App', () => {
     await fireEvent.press(view.getByRole('tab', {name: '통계'}));
 
     expect(view.queryByLabelText('달력 보기')).toBeNull();
-    expect(view.getByText('최근 7일 감정 흐름')).toBeOnTheScreen();
+    expect(view.getByText('이번 주 감정 흐름')).toBeOnTheScreen();
     expect(view.getByText('8월 7일 - 8월 13일')).toBeOnTheScreen();
     expect(view.getByTestId('stats-calendar-month')).toHaveTextContent(
       '2026년 8월',

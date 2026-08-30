@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,10 +11,14 @@ import {
   View,
 } from 'react-native';
 import { Camera, Check, ImagePlus, Tag, X } from 'lucide-react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import { EmotionImage } from '../components/EmotionImage';
 import { EMOTIONS } from '../data/mockData';
-import {useRecordForm} from '../features/recording/hooks/useRecordForm';
+import { useRecordForm } from '../features/recording/hooks/useRecordForm';
 import { colors } from '../theme';
+
+const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export function WriteView() {
   const {
@@ -23,26 +28,65 @@ export function WriteView() {
     isLoadingRecommendedTags,
     isPersonal,
     isSubmitting,
-    photoUrl,
-    recommendedTagError,
+    photoPreviewUri,
     recommendedTags,
-    retryRecommendedTags,
     selectedGroup,
     selectedTags,
     setContent,
     setEmotion,
-    setPhotoUrl,
+    setPhoto,
     setTagText,
     submit,
     submitError,
     tagText,
     tags,
     addTypedTags,
+    removePhoto,
     removeTag,
     toggleTag,
   } = useRecordForm();
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const accent = isPersonal ? colors.personal.accent : colors.friends.accent;
   const accentBackground = { backgroundColor: accent };
+
+  const selectPhoto = async () => {
+    try {
+      const result = await launchImageLibrary({
+        mediaType: 'photo',
+        selectionLimit: 1,
+        includeBase64: false,
+      });
+      if (result.didCancel) {
+        return;
+      }
+      if (result.errorCode) {
+        setPhotoError('사진을 선택하지 못했어요. 다시 시도해 주세요.');
+        return;
+      }
+
+      const photo = result.assets?.[0];
+      if (!photo?.uri || !photo.type || !ALLOWED_IMAGE_TYPES.has(photo.type)) {
+        setPhotoError('JPEG, PNG, WebP 형식의 사진만 선택할 수 있어요.');
+        return;
+      }
+      if (
+        photo.fileSize !== undefined &&
+        photo.fileSize > MAX_IMAGE_SIZE_BYTES
+      ) {
+        setPhotoError('10MB 이하의 사진만 선택할 수 있어요.');
+        return;
+      }
+
+      setPhoto({
+        uri: photo.uri,
+        name: photo.fileName ?? `photo.${photo.type.split('/')[1]}`,
+        type: photo.type as 'image/jpeg' | 'image/png' | 'image/webp',
+      });
+      setPhotoError(null);
+    } catch {
+      setPhotoError('사진을 선택하지 못했어요. 다시 시도해 주세요.');
+    }
+  };
 
   return (
     <KeyboardAvoidingView
@@ -125,33 +169,71 @@ export function WriteView() {
           {content.length}/300
         </Text>
 
-        <View style={styles.photoHeader}>
-          <Text style={[styles.label, styles.personalLabel]}>
-            사진 추가 (선택, 최대 1장)
-          </Text>
-          <Text style={[styles.photoPolicy, styles.personalPhotoPolicy]}>
-            권한 및 파일 검증
-          </Text>
-        </View>
-        <Pressable
-          accessibilityLabel={
-            photoUrl ? '첨부 사진 삭제하기' : '사진 첨부하기'
-          }
-          onPress={() => photoUrl && setPhotoUrl(undefined)}
-          style={[styles.photo, styles.personalPhoto]}
-        >
-          <View style={[styles.photoIcon, styles.personalPhotoIcon]}>
-            <ImagePlus size={19} color={colors.muted} />
-          </View>
-          <Text style={[styles.photoText, styles.personalPhotoText]}>
-            {photoUrl ? '첨부된 사진' : '사진 첨부하기'}
-          </Text>
-          <Text style={[styles.photoHint, styles.personalPhotoHint]}>
-            {photoUrl
-              ? '탭하여 사진을 삭제할 수 있어요'
-              : '탭하여 사진을 선택해 주세요'}
-          </Text>
-        </Pressable>
+        {isPersonal ? (
+          <>
+            <View style={styles.photoHeader}>
+              <Text style={[styles.label, styles.personalLabel]}>
+                사진 추가 (선택, 최대 1장)
+              </Text>
+              <View style={styles.photoActions}>
+                <Text style={[styles.photoPolicy, styles.personalPhotoPolicy]}>
+                  JPEG · PNG · WebP, 최대 10MB
+                </Text>
+                {photoPreviewUri ? (
+                  <Pressable
+                    accessibilityLabel="첨부 사진 삭제하기"
+                    onPress={() => {
+                      removePhoto();
+                      setPhotoError(null);
+                    }}
+                  >
+                    <Text style={[styles.photoRemove, { color: accent }]}>
+                      삭제
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+            <Pressable
+              accessibilityLabel={
+                photoPreviewUri ? '사진 다시 선택하기' : '사진 첨부하기'
+              }
+              onPress={selectPhoto}
+              style={[styles.photo, styles.personalPhoto]}
+            >
+              {photoPreviewUri ? (
+                <>
+                  <Image
+                    accessibilityLabel="첨부한 사진 미리보기"
+                    source={{ uri: photoPreviewUri }}
+                    resizeMode="contain"
+                    style={styles.photoPreview}
+                  />
+                  <View style={styles.photoChangeHint}>
+                    <Text style={styles.photoChangeHintText}>
+                      탭하여 사진 다시 선택
+                    </Text>
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={[styles.photoIcon, styles.personalPhotoIcon]}>
+                    <ImagePlus size={19} color={colors.muted} />
+                  </View>
+                  <Text style={[styles.photoText, styles.personalPhotoText]}>
+                    사진 첨부하기
+                  </Text>
+                  <Text style={[styles.photoHint, styles.personalPhotoHint]}>
+                    탭하여 사진을 선택해 주세요
+                  </Text>
+                </>
+              )}
+            </Pressable>
+            {photoError ? (
+              <Text style={styles.photoError}>{photoError}</Text>
+            ) : null}
+          </>
+        ) : null}
 
         <Text style={[styles.label, styles.personalLabel]}>
           태그 입력 (선택)
@@ -174,9 +256,7 @@ export function WriteView() {
             {tags.map(tag => (
               <Pressable
                 key={tag}
-                onPress={() =>
-                  removeTag(tag)
-                }
+                onPress={() => removeTag(tag)}
                 accessibilityLabel={`${tag} 태그 삭제`}
                 style={[styles.selectedTag, { borderColor: `${accent}55` }]}
               >
@@ -195,31 +275,20 @@ export function WriteView() {
           <Text style={styles.recommendedTagMessage}>
             추천 태그를 불러오는 중이에요.
           </Text>
-        ) : recommendedTagError ? (
-          <View style={styles.recommendedTagError}>
-            <Text style={styles.recommendedTagErrorText}>
-              추천 태그를 불러오지 못했어요.
-            </Text>
-            <Pressable
-              accessibilityLabel="추천 태그 다시 불러오기"
-              onPress={retryRecommendedTags}>
-              <Text style={styles.recommendedTagRetry}>다시 시도</Text>
-            </Pressable>
-          </View>
         ) : recommendedTags.length === 0 ? (
           <Text style={styles.recommendedTagMessage}>
-            아직 추천할 태그가 없어요.
+            추천 태그가 없어요.
           </Text>
         ) : (
-          <View style={[styles.recommendedTags, styles.personalRecommendedTags]}>
+          <View
+            style={[styles.recommendedTags, styles.personalRecommendedTags]}
+          >
             {recommendedTags.map(tag => {
               const selected = selectedTags.includes(tag);
               return (
                 <Pressable
                   key={tag}
-                  onPress={() =>
-                    toggleTag(tag)
-                  }
+                  onPress={() => toggleTag(tag)}
                   style={[
                     styles.recommendedTag,
                     styles.personalRecommendedTag,
@@ -337,7 +406,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  photoPolicy: { marginTop: 15, fontSize: 8, color: colors.muted },
+  photoActions: {
+    marginTop: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  photoPolicy: { fontSize: 8, color: colors.muted },
+  photoRemove: { fontSize: 8, fontWeight: '800' },
   photo: {
     height: 86,
     borderRadius: 11,
@@ -347,6 +423,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.45)',
+    overflow: 'hidden',
   },
   photoIcon: {
     width: 28,
@@ -363,6 +440,17 @@ const styles = StyleSheet.create({
     color: '#767A76',
   },
   photoHint: { marginTop: 3, fontSize: 8, color: '#ACB0AC' },
+  photoPreview: { width: '100%', height: '100%' },
+  photoChangeHint: {
+    position: 'absolute',
+    bottom: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: 'rgba(31, 34, 31, 0.68)',
+  },
+  photoChangeHintText: { fontSize: 8, fontWeight: '800', color: colors.white },
+  photoError: { marginTop: 5, fontSize: 7, color: '#DC5A68' },
   tagInput: {
     height: 40,
     paddingHorizontal: 11,
@@ -413,14 +501,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: colors.muted,
   },
-  recommendedTagError: {
-    marginTop: 7,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  recommendedTagErrorText: { fontSize: 9, color: '#DC5A68' },
-  recommendedTagRetry: { fontSize: 9, fontWeight: '800', color: colors.ink },
   submit: {
     height: 46,
     marginTop: 20,
@@ -461,7 +541,7 @@ const styles = StyleSheet.create({
   },
   personalCounter: { marginTop: -19, fontSize: 9 },
   personalPhotoPolicy: { fontSize: 9 },
-  personalPhoto: { height: 88, borderRadius: 11 },
+  personalPhoto: { height: 180, borderRadius: 11 },
   personalPhotoIcon: { width: 33, height: 33, borderRadius: 17 },
   personalPhotoText: { fontSize: 11 },
   personalPhotoHint: { fontSize: 9 },

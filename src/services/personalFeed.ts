@@ -1,5 +1,6 @@
 import { EmotionType, Post } from '../types';
-import { apiRequest } from './apiClient';
+import { apiFormDataRequest, apiRequest } from './apiClient';
+import { Platform } from 'react-native';
 
 interface PersonalFeedApiResponse {
   startDate: string;
@@ -77,7 +78,16 @@ export interface PersonalPostUpdateInput {
   emotion: EmotionType;
   content: string;
   tags: string[];
-  photoUrl?: string;
+}
+
+export interface PersonalPostPhoto {
+  uri: string;
+  name: string;
+  type: 'image/jpeg' | 'image/png' | 'image/webp';
+}
+
+interface PostPhotoUploadResponse {
+  photoUrl: string;
 }
 
 export async function createPersonalPost(input: PersonalPostUpdateInput) {
@@ -87,7 +97,6 @@ export async function createPersonalPost(input: PersonalPostUpdateInput) {
       emotionCode: input.emotion,
       content: input.content,
       tags: input.tags,
-      photoUrl: input.photoUrl ?? null,
     },
   });
 }
@@ -102,8 +111,37 @@ export async function updatePersonalPost(
       emotionCode: input.emotion,
       content: input.content,
       tags: input.tags,
-      photoUrl: input.photoUrl ?? null,
     },
+  });
+}
+
+export async function uploadPersonalPostPhoto(
+  postId: string,
+  photo: PersonalPostPhoto,
+): Promise<string> {
+  const formData = new FormData();
+  if (Platform.OS === 'web') {
+    const response = await fetch(photo.uri);
+    const file = await response.blob();
+    formData.append('photo', file, photo.name);
+  } else {
+    formData.append('photo', {
+      uri: photo.uri,
+      name: photo.name,
+      type: photo.type,
+    } as unknown as Blob);
+  }
+
+  const response = await apiFormDataRequest<PostPhotoUploadResponse>(
+    `/personal-feed/posts/${postId}/photo`,
+    formData,
+  );
+  return response.photoUrl;
+}
+
+export async function deletePersonalPostPhoto(postId: string) {
+  await apiRequest<void>(`/personal-feed/posts/${postId}/photo`, {
+    method: 'DELETE',
   });
 }
 

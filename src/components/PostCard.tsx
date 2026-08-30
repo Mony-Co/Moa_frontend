@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   MessageCircle,
   MoreHorizontal,
@@ -184,7 +184,13 @@ export function PostCard({
         </Text>
       ) : null}
 
-      {isFeaturedPersonal ? (
+      {post.photoUrl ? (
+        <Image
+          accessibilityLabel="첨부 사진"
+          source={{ uri: post.photoUrl }}
+          style={[styles.photo, styles.personalPhoto]}
+        />
+      ) : isFeaturedPersonal ? (
         <View
           accessibilityLabel="햄버거 사진"
           style={[styles.photo, styles.personalPhoto]}

@@ -1,12 +1,16 @@
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import { Alert } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createPersonalPost,
+  deletePersonalPostPhoto,
   fetchRecommendedPersonalTags,
+  PersonalPostPhoto,
   updatePersonalPost,
+  uploadPersonalPostPhoto,
 } from '../../../services/personalFeed';
-import {useApp} from '../../../state/AppContext';
-import {EmotionType} from '../../../types';
-import {normalizeTags, parseTags} from '../model/tags';
+import { useApp } from '../../../state/AppContext';
+import { EmotionType } from '../../../types';
+import { normalizeTags, parseTags } from '../model/tags';
 
 export function useRecordForm() {
   const {
@@ -21,31 +25,29 @@ export function useRecordForm() {
   const [content, setContent] = useState('');
   const [tagText, setTagText] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [photoUrl, setPhotoUrl] = useState<string | undefined>();
+  const [existingPhotoUrl, setExistingPhotoUrl] = useState<
+    string | undefined
+  >();
+  const [selectedPhoto, setSelectedPhoto] = useState<PersonalPostPhoto | null>(
+    null,
+  );
+  const [isPhotoRemovalRequested, setIsPhotoRemovalRequested] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [recommendedTags, setRecommendedTags] = useState<string[]>([]);
   const [isLoadingRecommendedTags, setIsLoadingRecommendedTags] =
     useState(false);
-  const [recommendedTagError, setRecommendedTagError] = useState<
-    string | null
-  >(null);
   const isPersonal = currentTheme === 'personal';
   const isEditing = isPersonal && editingPersonalPost !== null;
   const tags = useMemo(() => normalizeTags(selectedTags), [selectedTags]);
 
   const loadRecommendedTags = useCallback(async () => {
     setIsLoadingRecommendedTags(true);
-    setRecommendedTagError(null);
 
     try {
       setRecommendedTags(await fetchRecommendedPersonalTags());
-    } catch (error) {
-      setRecommendedTagError(
-        error instanceof Error
-          ? error.message
-          : '추천 태그를 불러오지 못했어요.',
-      );
+    } catch {
+      setRecommendedTags([]);
     } finally {
       setIsLoadingRecommendedTags(false);
     }
@@ -54,7 +56,6 @@ export function useRecordForm() {
   useEffect(() => {
     if (!isPersonal) {
       setRecommendedTags([]);
-      setRecommendedTagError(null);
       return;
     }
     loadRecommendedTags();
@@ -68,7 +69,9 @@ export function useRecordForm() {
     setContent(editingPersonalPost.content ?? '');
     setSelectedTags(editingPersonalPost.tags);
     setTagText('');
-    setPhotoUrl(editingPersonalPost.photoUrl);
+    setExistingPhotoUrl(editingPersonalPost.photoUrl);
+    setSelectedPhoto(null);
+    setIsPhotoRemovalRequested(false);
     setSubmitError(null);
   }, [editingPersonalPost, isPersonal]);
 
@@ -98,7 +101,31 @@ export function useRecordForm() {
     setContent('');
     setTagText('');
     setSelectedTags([]);
-    setPhotoUrl(undefined);
+    setExistingPhotoUrl(undefined);
+    setSelectedPhoto(null);
+    setIsPhotoRemovalRequested(false);
+  };
+
+  const setPhoto = (photo: PersonalPostPhoto) => {
+    setSelectedPhoto(photo);
+    setIsPhotoRemovalRequested(false);
+  };
+
+  const removePhoto = () => {
+    setSelectedPhoto(null);
+    if (existingPhotoUrl) {
+      setIsPhotoRemovalRequested(true);
+    }
+  };
+
+  const syncPhoto = async (postId: string) => {
+    if (selectedPhoto) {
+      await uploadPersonalPostPhoto(postId, selectedPhoto);
+      return;
+    }
+    if (isPhotoRemovalRequested) {
+      await deletePersonalPostPhoto(postId);
+    }
   };
 
   const submit = async () => {
@@ -108,27 +135,41 @@ export function useRecordForm() {
     }
     setSubmitError(null);
     setIsSubmitting(true);
+    let savedPost = false;
     try {
       if (isEditing && editingPersonalPost) {
         await updatePersonalPost(editingPersonalPost.id, {
           emotion,
           content,
           tags,
-          photoUrl,
         });
+        savedPost = true;
+        await syncPhoto(editingPersonalPost.id);
         clearPersonalPostEdit();
         setActiveTab('feed');
         return;
       }
       if (isPersonal) {
-        await createPersonalPost({emotion, content, tags, photoUrl});
+        const postId = await createPersonalPost({ emotion, content, tags });
+        savedPost = true;
+        await syncPhoto(String(postId));
         clearForm();
         setActiveTab('feed');
         return;
       }
-      addPost({emotion, content, tags});
+      addPost({ emotion, content, tags });
       clearForm();
     } catch (error) {
+      if (savedPost) {
+        clearPersonalPostEdit();
+        clearForm();
+        setActiveTab('feed');
+        Alert.alert(
+          '사진 업로드 실패',
+          '기록은 저장되었지만 사진을 처리하지 못했어요. 피드에서 수정해 다시 시도해 주세요.',
+        );
+        return;
+      }
       setSubmitError(
         error instanceof Error ? error.message : '기록을 저장하지 못했어요.',
       );
@@ -145,21 +186,22 @@ export function useRecordForm() {
     isLoadingRecommendedTags,
     isPersonal,
     isSubmitting,
-    photoUrl,
-    recommendedTagError,
+    photoPreviewUri:
+      selectedPhoto?.uri ??
+      (isPhotoRemovalRequested ? undefined : existingPhotoUrl),
     recommendedTags,
-    retryRecommendedTags: loadRecommendedTags,
     selectedGroup,
     selectedTags,
     setContent,
     setEmotion,
-    setPhotoUrl,
+    setPhoto,
     setTagText,
     submit,
     submitError,
     tagText,
     tags,
     addTypedTags,
+    removePhoto,
     removeTag,
     toggleTag,
   };
