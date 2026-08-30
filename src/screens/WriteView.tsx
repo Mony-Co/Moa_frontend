@@ -13,7 +13,6 @@ import { Camera, Check, ImagePlus, Tag, X } from 'lucide-react-native';
 import { EmotionImage } from '../components/EmotionImage';
 import { EMOTIONS } from '../data/mockData';
 import {useRecordForm} from '../features/recording/hooks/useRecordForm';
-import {recommendedTags} from '../features/recording/model/tags';
 import { colors } from '../theme';
 
 export function WriteView() {
@@ -21,9 +20,13 @@ export function WriteView() {
     content,
     emotion,
     isEditing,
+    isLoadingRecommendedTags,
     isPersonal,
     isSubmitting,
     photoUrl,
+    recommendedTagError,
+    recommendedTags,
+    retryRecommendedTags,
     selectedGroup,
     selectedTags,
     setContent,
@@ -188,37 +191,58 @@ export function WriteView() {
         <Text style={[styles.suggestionTitle, styles.personalSuggestionTitle]}>
           추천 태그
         </Text>
-        <View style={[styles.recommendedTags, styles.personalRecommendedTags]}>
-          {recommendedTags.map(tag => {
-            const selected = selectedTags.includes(tag);
-            return (
-              <Pressable
-                key={tag}
-                onPress={() =>
-                  toggleTag(tag)
-                }
-                style={[
-                  styles.recommendedTag,
-                  styles.personalRecommendedTag,
-                  selected && {
-                    borderColor: accent,
-                    backgroundColor: `${accent}10`,
-                  },
-                ]}
-              >
-                <Text
+        {isLoadingRecommendedTags ? (
+          <Text style={styles.recommendedTagMessage}>
+            추천 태그를 불러오는 중이에요.
+          </Text>
+        ) : recommendedTagError ? (
+          <View style={styles.recommendedTagError}>
+            <Text style={styles.recommendedTagErrorText}>
+              추천 태그를 불러오지 못했어요.
+            </Text>
+            <Pressable
+              accessibilityLabel="추천 태그 다시 불러오기"
+              onPress={retryRecommendedTags}>
+              <Text style={styles.recommendedTagRetry}>다시 시도</Text>
+            </Pressable>
+          </View>
+        ) : recommendedTags.length === 0 ? (
+          <Text style={styles.recommendedTagMessage}>
+            아직 추천할 태그가 없어요.
+          </Text>
+        ) : (
+          <View style={[styles.recommendedTags, styles.personalRecommendedTags]}>
+            {recommendedTags.map(tag => {
+              const selected = selectedTags.includes(tag);
+              return (
+                <Pressable
+                  key={tag}
+                  onPress={() =>
+                    toggleTag(tag)
+                  }
                   style={[
-                    styles.recommendedTagText,
-                    styles.personalRecommendedTagText,
-                    selected && { color: accent },
+                    styles.recommendedTag,
+                    styles.personalRecommendedTag,
+                    selected && {
+                      borderColor: accent,
+                      backgroundColor: `${accent}10`,
+                    },
                   ]}
                 >
-                  #{tag}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Text
+                    style={[
+                      styles.recommendedTagText,
+                      styles.personalRecommendedTagText,
+                      selected && { color: accent },
+                    ]}
+                  >
+                    #{tag}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
 
         <Pressable
           disabled={!emotion || isSubmitting}
@@ -259,44 +283,44 @@ export function WriteView() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 13, paddingTop: 15, paddingBottom: 25 },
+  content: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 30 },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
-  title: { fontSize: 13, fontWeight: '900', color: colors.ink },
+  title: { fontSize: 15, fontWeight: '900', color: colors.ink },
   themeBadge: {
     marginLeft: 7,
     paddingHorizontal: 7,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  themeBadgeText: { fontSize: 7, fontWeight: '800' },
+  themeBadgeText: { fontSize: 9, fontWeight: '800' },
   label: {
     marginTop: 15,
     marginBottom: 8,
     color: '#747873',
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '800',
   },
-  emotions: { flexDirection: 'row', gap: 5 },
+  emotions: { flexDirection: 'row', gap: 6 },
   emotion: {
     flex: 1,
-    height: 54,
-    borderRadius: 10,
+    height: 60,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E3E7E2',
     backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emotionLabel: { marginTop: 3, fontSize: 6, color: colors.muted },
+  emotionLabel: { marginTop: 3, fontSize: 8, color: colors.muted },
   selectedEmotionLabel: { fontWeight: '900' },
   textArea: {
-    minHeight: 115,
-    padding: 12,
-    borderRadius: 9,
+    minHeight: 126,
+    padding: 14,
+    borderRadius: 11,
     borderWidth: 1,
     borderColor: '#E2E6E1',
     backgroundColor: colors.white,
-    fontSize: 9,
+    fontSize: 11,
     lineHeight: 15,
     color: colors.ink,
   },
@@ -305,7 +329,7 @@ const styles = StyleSheet.create({
     marginTop: -16,
     marginRight: 8,
     marginBottom: 5,
-    fontSize: 6,
+    fontSize: 8,
     color: colors.muted,
   },
   photoHeader: {
@@ -313,10 +337,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  photoPolicy: { marginTop: 15, fontSize: 6, color: colors.muted },
+  photoPolicy: { marginTop: 15, fontSize: 8, color: colors.muted },
   photo: {
-    height: 76,
-    borderRadius: 9,
+    height: 86,
+    borderRadius: 11,
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: '#D6DCD7',
@@ -334,14 +358,14 @@ const styles = StyleSheet.create({
   },
   photoText: {
     marginTop: 5,
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '800',
     color: '#767A76',
   },
-  photoHint: { marginTop: 3, fontSize: 6, color: '#ACB0AC' },
+  photoHint: { marginTop: 3, fontSize: 8, color: '#ACB0AC' },
   tagInput: {
-    height: 35,
-    paddingHorizontal: 9,
+    height: 40,
+    paddingHorizontal: 11,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 8,
@@ -349,8 +373,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E6E1',
   },
-  tagText: { flex: 1, marginLeft: 6, fontSize: 8, color: colors.ink },
-  addTag: { fontSize: 8, fontWeight: '800', color: colors.ink },
+  tagText: { flex: 1, marginLeft: 6, fontSize: 10, color: colors.ink },
+  addTag: { fontSize: 10, fontWeight: '800', color: colors.ink },
   selectedTags: {
     marginTop: 7,
     flexDirection: 'row',
@@ -367,8 +391,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.white,
   },
-  selectedTagText: { fontSize: 7, fontWeight: '800' },
-  suggestionTitle: { marginTop: 8, fontSize: 7, color: colors.muted },
+  selectedTagText: { fontSize: 9, fontWeight: '800' },
+  suggestionTitle: { marginTop: 8, fontSize: 9, color: colors.muted },
   recommendedTags: {
     marginTop: 6,
     flexDirection: 'row',
@@ -383,22 +407,35 @@ const styles = StyleSheet.create({
     borderColor: '#EAEBE8',
     backgroundColor: 'rgba(255,255,255,0.7)',
   },
-  recommendedTagText: { fontSize: 6, color: '#858985' },
+  recommendedTagText: { fontSize: 8, color: '#858985' },
+  recommendedTagMessage: {
+    marginTop: 7,
+    fontSize: 9,
+    color: colors.muted,
+  },
+  recommendedTagError: {
+    marginTop: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  recommendedTagErrorText: { fontSize: 9, color: '#DC5A68' },
+  recommendedTagRetry: { fontSize: 9, fontWeight: '800', color: colors.ink },
   submit: {
-    height: 40,
-    marginTop: 18,
-    borderRadius: 9,
+    height: 46,
+    marginTop: 20,
+    borderRadius: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
   },
   submitDisabled: { backgroundColor: '#E3E4E0' },
-  submitText: { fontSize: 9, fontWeight: '900', color: colors.white },
+  submitText: { fontSize: 11, fontWeight: '900', color: colors.white },
   submitError: {
     marginTop: 8,
     textAlign: 'center',
-    fontSize: 8,
+    fontSize: 10,
     color: '#DC5A68',
   },
   privacy: {
@@ -408,36 +445,36 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  privacyText: { fontSize: 6, color: colors.muted },
+  privacyText: { fontSize: 8, color: colors.muted },
   personalContent: { paddingHorizontal: 16, paddingTop: 19, paddingBottom: 32 },
-  personalTitle: { fontSize: 15 },
-  personalThemeBadgeText: { fontSize: 8 },
-  personalLabel: { marginTop: 18, marginBottom: 9, fontSize: 10 },
+  personalTitle: { fontSize: 17 },
+  personalThemeBadgeText: { fontSize: 10 },
+  personalLabel: { marginTop: 18, marginBottom: 9, fontSize: 12 },
   personalEmotions: { gap: 6 },
   personalEmotion: { height: 66, borderRadius: 12 },
-  personalEmotionLabel: { marginTop: 4, fontSize: 8 },
+  personalEmotionLabel: { marginTop: 4, fontSize: 10 },
   personalTextArea: {
     minHeight: 132,
     padding: 14,
-    fontSize: 11,
+    fontSize: 13,
     lineHeight: 18,
   },
-  personalCounter: { marginTop: -19, fontSize: 7 },
-  personalPhotoPolicy: { fontSize: 7 },
+  personalCounter: { marginTop: -19, fontSize: 9 },
+  personalPhotoPolicy: { fontSize: 9 },
   personalPhoto: { height: 88, borderRadius: 11 },
   personalPhotoIcon: { width: 33, height: 33, borderRadius: 17 },
-  personalPhotoText: { fontSize: 9 },
-  personalPhotoHint: { fontSize: 7 },
+  personalPhotoText: { fontSize: 11 },
+  personalPhotoHint: { fontSize: 9 },
   personalTagInput: { height: 42, borderRadius: 10, paddingHorizontal: 11 },
-  personalTagText: { fontSize: 10 },
-  personalAddTag: { fontSize: 10 },
+  personalTagText: { fontSize: 12 },
+  personalAddTag: { fontSize: 12 },
   personalSelectedTags: { marginTop: 8, gap: 6 },
-  personalSuggestionTitle: { marginTop: 10, fontSize: 8 },
+  personalSuggestionTitle: { marginTop: 10, fontSize: 10 },
   personalRecommendedTags: { marginTop: 7, gap: 6 },
   personalRecommendedTag: { paddingHorizontal: 9, paddingVertical: 5 },
-  personalRecommendedTagText: { fontSize: 8 },
+  personalRecommendedTagText: { fontSize: 10 },
   personalSubmit: { height: 48, marginTop: 22, borderRadius: 11 },
-  personalSubmitText: { fontSize: 11 },
+  personalSubmitText: { fontSize: 13 },
   personalPrivacy: { marginTop: 10, gap: 5 },
-  personalPrivacyText: { fontSize: 7 },
+  personalPrivacyText: { fontSize: 9 },
 });

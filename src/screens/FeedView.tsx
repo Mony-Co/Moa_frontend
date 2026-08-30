@@ -228,7 +228,6 @@ export function FeedView({
             rangeEnd={draftEnd}
             year={draftYear}
             month={draftMonth}
-            representativeEmotions={representativeEmotions}
             onPeriodChange={selectPreset}
             onDayChange={selectRangeDay}
             onMonthChange={(year, month) => {
@@ -499,7 +498,6 @@ function CalendarOverlay({
   rangeEnd,
   year,
   month,
-  representativeEmotions,
   onPeriodChange,
   onDayChange,
   onMonthChange,
@@ -511,7 +509,6 @@ function CalendarOverlay({
   rangeEnd: string | null;
   year: number;
   month: number;
-  representativeEmotions: ReturnType<typeof useApp>['representativeEmotions'];
   onPeriodChange: (period: PresetPeriod) => void;
   onDayChange: (day: string) => void;
   onMonthChange: (year: number, month: number) => void;
@@ -776,8 +773,6 @@ function CalendarOverlay({
             const isSingleDayRange = isRangeStart && isRangeEnd;
             const isWeekStart = index % 7 === 0;
             const isWeekEnd = index % 7 === 6;
-            const representativeEmotion =
-              representativeEmotions[dateKey]?.emotion;
             return (
               <Pressable
                 key={`${day}-${index}`}
@@ -814,9 +809,6 @@ function CalendarOverlay({
                   >
                     {day}
                   </Text>
-                  {representativeEmotion ? (
-                    <EmotionImage emotion={representativeEmotion} size={17} />
-                  ) : null}
                 </View>
               </Pressable>
             );
@@ -883,7 +875,7 @@ function PersonalFeedDateSection({
     <View testID="personal-date-section">
       <View style={styles.dateStrip}>
         <View style={styles.dateLeft}>
-          <CalendarDays size={16} color={colors.personal.accent} />
+          <CalendarDays size={18} color={colors.personal.accent} />
           <Text
             testID={`personal-date-summary-${group.date}`}
             style={styles.dateSummary}
@@ -911,9 +903,18 @@ function PersonalFeedDateSection({
                 style={[
                   styles.representativeEmotionButton,
                   isSelected && styles.selectedRepresentativeEmotion,
-                ]}
+              ]}
               >
-                <EmotionImage emotion={emotion} size={21} />
+                {isSelected ? (
+                  <Text
+                    pointerEvents="none"
+                    testID={`representative-emotion-crown-${group.date}-${emotion}`}
+                    style={styles.representativeEmotionCrown}
+                  >
+                    👑
+                  </Text>
+                ) : null}
+                <EmotionImage emotion={emotion} size={24} />
               </Pressable>
             );
           })}
@@ -1002,7 +1003,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colors.white,
   },
-  postModalTitle: { fontSize: 15, fontWeight: '900', color: colors.ink },
+  postModalTitle: { fontSize: 17, fontWeight: '900', color: colors.ink },
   postEditInput: {
     minHeight: 120,
     marginTop: 12,
@@ -1013,7 +1014,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     color: colors.ink,
   },
-  postActionError: { marginTop: 8, fontSize: 9, color: '#DC5A68' },
+  postActionError: { marginTop: 8, fontSize: 11, color: '#DC5A68' },
   postModalActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -1045,11 +1046,11 @@ const styles = StyleSheet.create({
   deleteIconText: { fontSize: 21, fontWeight: '900', color: '#DC5A68' },
   deleteModalTitle: {
     marginTop: 13,
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '900',
     color: colors.ink,
   },
-  deleteModalDescription: { marginTop: 7, fontSize: 11, color: colors.muted },
+  deleteModalDescription: { marginTop: 7, fontSize: 13, color: colors.muted },
   deleteConfirmButton: {
     alignSelf: 'stretch',
     alignItems: 'center',
@@ -1058,67 +1059,74 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.personal.accent,
   },
-  deleteConfirmText: { fontSize: 12, fontWeight: '900', color: colors.white },
+  deleteConfirmText: { fontSize: 14, fontWeight: '900', color: colors.white },
   deleteCancelButton: {
     alignSelf: 'stretch',
     alignItems: 'center',
     marginTop: 5,
     paddingVertical: 10,
   },
-  deleteCancelText: { fontSize: 12, fontWeight: '800', color: colors.muted },
+  deleteCancelText: { fontSize: 14, fontWeight: '800', color: colors.muted },
   personalRoot: { flex: 1 },
   scroll: { flex: 1 },
-  personalContent: { paddingTop: 12, paddingBottom: 24 },
+  personalContent: { paddingTop: 14, paddingBottom: 28 },
   personalContentRefreshing: { paddingTop: 56 },
-  friendContent: { paddingTop: 9, paddingBottom: 20 },
+  friendContent: { paddingTop: 12, paddingBottom: 24 },
   dateStrip: {
-    minHeight: 46,
-    marginHorizontal: 12,
-    marginBottom: 20,
-    paddingHorizontal: 12,
+    minHeight: 54,
+    marginHorizontal: 10,
+    marginBottom: 22,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 11,
+    borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.62)',
   },
-  dateLeft: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dateLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dateSummary: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: 15,
     fontWeight: '700',
     color: colors.body,
   },
   representativeHint: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 20,
+    borderRadius: 22,
     backgroundColor: colors.white,
   },
-  representativeHintText: { fontSize: 9, color: colors.muted },
+  representativeHintText: { fontSize: 12, color: colors.muted },
   representativeEmotionButton: {
-    width: 21,
-    height: 21,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: 'transparent',
-    borderRadius: 11,
+    borderRadius: 12,
   },
   selectedRepresentativeEmotion: {
-    width: 21,
-    height: 21,
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#F5C649',
-    borderRadius: 11,
+    borderRadius: 12,
     backgroundColor: '#FFF9E8',
+  },
+  representativeEmotionCrown: {
+    position: 'absolute',
+    top: -8,
+    zIndex: 1,
+    fontSize: 13,
+    lineHeight: 14,
   },
   friendTabs: {
     height: 43,
@@ -1136,7 +1144,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   friendTabSelected: { borderBottomColor: colors.friends.accent },
-  friendTabText: { fontSize: 10, fontWeight: '800', color: '#9EA5A1' },
+  friendTabText: { fontSize: 12, fontWeight: '800', color: '#9EA5A1' },
   friendTabTextSelected: { color: colors.friends.accent },
   countBadge: {
     minWidth: 18,
@@ -1147,90 +1155,90 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.friends.soft,
   },
-  countText: { fontSize: 7, fontWeight: '800', color: colors.friends.accent },
+  countText: { fontSize: 9, fontWeight: '800', color: colors.friends.accent },
   questionBanner: {
-    minHeight: 56,
-    marginHorizontal: 13,
-    marginBottom: 9,
-    paddingHorizontal: 10,
+    minHeight: 64,
+    marginHorizontal: 14,
+    marginBottom: 11,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#D8E9D4',
-    borderRadius: 10,
+    borderRadius: 12,
     backgroundColor: '#F8FCF6',
   },
   bannerCopy: { flex: 1 },
-  bannerGroup: { fontSize: 7, color: '#97A69F' },
+  bannerGroup: { fontSize: 9, color: '#97A69F' },
   bannerTitle: {
     marginTop: 4,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '900',
     color: colors.ink,
   },
   questionButton: {
-    height: 29,
-    paddingHorizontal: 10,
+    height: 34,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     borderRadius: 8,
     backgroundColor: colors.friends.accent,
   },
-  questionButtonText: { fontSize: 8, fontWeight: '900', color: colors.white },
+  questionButtonText: { fontSize: 10, fontWeight: '900', color: colors.white },
   questionCard: {
-    marginHorizontal: 13,
-    marginBottom: 10,
-    padding: 12,
-    borderRadius: 13,
+    marginHorizontal: 14,
+    marginBottom: 12,
+    padding: 14,
+    borderRadius: 15,
     borderWidth: 1,
     borderColor: '#E4EFE1',
     backgroundColor: colors.white,
   },
   questionHeader: { flexDirection: 'row', alignItems: 'center' },
   questionAvatar: {
-    width: 27,
-    height: 27,
-    borderRadius: 14,
+    width: 31,
+    height: 31,
+    borderRadius: 16,
     backgroundColor: colors.friends.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   questionAvatarText: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '900',
     color: colors.friends.accent,
   },
   questionAuthorBlock: { marginLeft: 7 },
   questionAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  questionAuthor: { fontSize: 9, fontWeight: '900', color: colors.ink },
+  questionAuthor: { fontSize: 11, fontWeight: '900', color: colors.ink },
   qaBadge: {
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 6,
     backgroundColor: '#FFE9EE',
   },
-  qaText: { fontSize: 6, fontWeight: '900', color: '#E36C83' },
-  questionDate: { fontSize: 6, color: colors.muted, marginTop: 2 },
+  qaText: { fontSize: 8, fontWeight: '900', color: '#E36C83' },
+  questionDate: { fontSize: 8, color: colors.muted, marginTop: 2 },
   questionBody: {
-    marginTop: 10,
-    padding: 10,
-    borderRadius: 8,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
     backgroundColor: '#FCFEFB',
     borderWidth: 1,
     borderColor: '#E5F0E2',
   },
-  questionText: { fontSize: 9, lineHeight: 15, color: colors.ink },
-  questionMeta: { marginTop: 7, fontSize: 6, color: '#A4A6A2' },
+  questionText: { fontSize: 11, lineHeight: 15, color: colors.ink },
+  questionMeta: { marginTop: 7, fontSize: 8, color: '#A4A6A2' },
   answerLabel: {
     marginTop: 10,
-    fontSize: 7,
+    fontSize: 9,
     fontWeight: '800',
     color: colors.muted,
   },
   answerPreview: {
-    marginTop: 7,
-    padding: 9,
+    marginTop: 8,
+    padding: 11,
     flexDirection: 'row',
     borderRadius: 8,
     borderWidth: 1,
@@ -1245,13 +1253,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#197A8B',
   },
-  answerAvatarText: { fontSize: 8, color: colors.white, fontWeight: '900' },
+  answerAvatarText: { fontSize: 10, color: colors.white, fontWeight: '900' },
   answerCopy: { flex: 1, marginLeft: 7 },
-  answerAuthor: { fontSize: 7, fontWeight: '900', color: colors.ink },
-  answerText: { marginTop: 3, fontSize: 7, lineHeight: 12, color: '#646A66' },
+  answerAuthor: { fontSize: 9, fontWeight: '900', color: colors.ink },
+  answerText: { marginTop: 3, fontSize: 9, lineHeight: 12, color: '#646A66' },
   answerInputRow: {
-    height: 31,
-    marginTop: 8,
+    height: 36,
+    marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
@@ -1261,12 +1269,12 @@ const styles = StyleSheet.create({
   answerInput: {
     flex: 1,
     paddingHorizontal: 10,
-    fontSize: 8,
+    fontSize: 10,
     color: colors.ink,
   },
   sendButton: {
-    width: 33,
-    height: 31,
+    width: 38,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1286,11 +1294,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sheetTitle: { fontSize: 12, fontWeight: '900', color: colors.ink },
+  sheetTitle: { fontSize: 14, fontWeight: '900', color: colors.ink },
   sheetLabel: {
     marginTop: 15,
     marginBottom: 7,
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '800',
     color: colors.muted,
   },
@@ -1300,14 +1308,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E6EAE6',
-    fontSize: 9,
+    fontSize: 11,
     lineHeight: 15,
     color: colors.ink,
   },
   counter: {
     marginTop: 4,
     textAlign: 'right',
-    fontSize: 6,
+    fontSize: 8,
     color: colors.muted,
   },
   targetRow: { flexDirection: 'row', gap: 7 },
@@ -1321,7 +1329,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F3F0',
   },
   targetChipSelected: { backgroundColor: colors.friends.accent },
-  targetText: { fontSize: 8, fontWeight: '800', color: colors.muted },
+  targetText: { fontSize: 10, fontWeight: '800', color: colors.muted },
   targetTextSelected: { color: colors.white },
   sendQuestion: {
     height: 38,
@@ -1334,7 +1342,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.friends.accent,
   },
   sendQuestionDisabled: { backgroundColor: '#E9EBE8' },
-  sendQuestionText: { fontSize: 9, fontWeight: '900', color: colors.white },
+  sendQuestionText: { fontSize: 11, fontWeight: '900', color: colors.white },
   calendarOverlay: {
     position: 'absolute',
     top: 0,
@@ -1369,7 +1377,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   calendarTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  calendarTitle: { fontSize: 11, fontWeight: '900', color: colors.ink },
+  calendarTitle: { fontSize: 13, fontWeight: '900', color: colors.ink },
   calendarCloseButton: {
     width: 24,
     height: 24,
@@ -1392,7 +1400,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F4F2',
   },
   periodSelected: { backgroundColor: '#E9E9E7' },
-  periodText: { fontSize: 7, fontWeight: '700', color: colors.muted },
+  periodText: { fontSize: 9, fontWeight: '700', color: colors.muted },
   periodTextSelected: { color: colors.ink, fontWeight: '800' },
   monthHeader: {
     height: 36,
@@ -1410,12 +1418,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  monthText: { fontSize: 9, fontWeight: '900', color: colors.ink },
+  monthText: { fontSize: 11, fontWeight: '900', color: colors.ink },
   monthEditor: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   yearInput: {
     width: 28,
     padding: 0,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '900',
     color: colors.ink,
     textAlign: 'center',
@@ -1423,7 +1431,7 @@ const styles = StyleSheet.create({
   monthInput: {
     width: 16,
     padding: 0,
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '900',
     color: colors.ink,
     textAlign: 'center',
@@ -1434,7 +1442,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  monthUnit: { fontSize: 9, fontWeight: '900', color: colors.ink },
+  monthUnit: { fontSize: 11, fontWeight: '900', color: colors.ink },
   selectorPanel: {
     position: 'absolute',
     top: 116,
@@ -1462,7 +1470,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectorOptionSelected: { backgroundColor: '#FFF0E7' },
-  selectorOptionText: { fontSize: 8, fontWeight: '700', color: colors.muted },
+  selectorOptionText: { fontSize: 10, fontWeight: '700', color: colors.muted },
   selectorOptionTextSelected: {
     color: colors.personal.accent,
     fontWeight: '900',
@@ -1471,7 +1479,7 @@ const styles = StyleSheet.create({
   weekText: {
     width: '14.285%',
     textAlign: 'center',
-    fontSize: 6,
+    fontSize: 8,
     color: colors.muted,
   },
   calendarGrid: { marginTop: 6, flexDirection: 'row', flexWrap: 'wrap' },
@@ -1510,7 +1518,7 @@ const styles = StyleSheet.create({
   rangeEdge: {
     backgroundColor: colors.personal.accent,
   },
-  dayText: { fontSize: 6, color: '#777873' },
+  dayText: { fontSize: 8, color: '#777873' },
   calendarSunday: { color: '#F06C88' },
   calendarSaturday: { color: '#4CA9CE' },
   rangeDayText: { color: colors.personal.accent, fontWeight: '800' },
@@ -1525,7 +1533,7 @@ const styles = StyleSheet.create({
     gap: 5,
     backgroundColor: colors.personal.accent,
   },
-  applyText: { fontSize: 9, fontWeight: '900', color: colors.white },
+  applyText: { fontSize: 11, fontWeight: '900', color: colors.white },
   empty: {
     margin: 13,
     minHeight: 260,
@@ -1537,11 +1545,11 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     marginTop: 12,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     color: '#595D59',
   },
-  emptyDetail: { marginTop: 6, fontSize: 7, color: colors.muted },
+  emptyDetail: { marginTop: 6, fontSize: 9, color: colors.muted },
   retryButton: {
     height: 31,
     marginTop: 13,
@@ -1551,18 +1559,18 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.personal.accent,
   },
-  retryButtonText: { fontSize: 8, fontWeight: '900', color: colors.white },
+  retryButtonText: { fontSize: 10, fontWeight: '900', color: colors.white },
   personalFeedRefreshError: {
     marginHorizontal: 16,
     marginTop: 2,
-    fontSize: 9,
+    fontSize: 11,
     textAlign: 'center',
     color: '#DC5A68',
   },
   representativeActionError: {
     marginHorizontal: 16,
     marginTop: 2,
-    fontSize: 9,
+    fontSize: 11,
     textAlign: 'center',
     color: '#DC5A68',
   },

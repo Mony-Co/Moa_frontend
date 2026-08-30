@@ -1,6 +1,7 @@
 import {
   clearRepresentativeEmotion,
   fetchPersonalFeed,
+  fetchRecommendedPersonalTags,
   selectRepresentativeEmotion,
 } from '../src/services/personalFeed';
 import { apiRequest } from '../src/services/apiClient';
@@ -57,6 +58,15 @@ describe('fetchPersonalFeed', () => {
       2,
       '/personal-feed/posts/12/representative-emotion',
       { method: 'DELETE' },
+    );
+  });
+
+  it('개인 기록의 추천 태그를 요청한다', async () => {
+    mockedApiRequest.mockResolvedValue(['산책', '일상']);
+
+    await expect(fetchRecommendedPersonalTags()).resolves.toEqual(['산책', '일상']);
+    expect(mockedApiRequest).toHaveBeenCalledWith(
+      '/personal-feed/tags/recommendations',
     );
   });
 });

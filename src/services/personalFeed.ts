@@ -69,6 +69,10 @@ export async function fetchPersonalFeed(
   }));
 }
 
+export async function fetchRecommendedPersonalTags(): Promise<string[]> {
+  return apiRequest<string[]>('/personal-feed/tags/recommendations');
+}
+
 export interface PersonalPostUpdateInput {
   emotion: EmotionType;
   content: string;

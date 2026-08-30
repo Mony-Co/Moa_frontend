@@ -1,10 +1,14 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { WriteView } from '../src/screens/WriteView';
-import { updatePersonalPost } from '../src/services/personalFeed';
+import {
+  fetchRecommendedPersonalTags,
+  updatePersonalPost,
+} from '../src/services/personalFeed';
 import { useApp } from '../src/state/AppContext';
 
 jest.mock('../src/services/personalFeed', () => ({
+  fetchRecommendedPersonalTags: jest.fn(),
   updatePersonalPost: jest.fn(),
 }));
 
@@ -13,6 +17,7 @@ jest.mock('../src/state/AppContext', () => ({
 }));
 
 const mockedUpdatePersonalPost = jest.mocked(updatePersonalPost);
+const mockedFetchRecommendedPersonalTags = jest.mocked(fetchRecommendedPersonalTags);
 const mockedUseApp = jest.mocked(useApp);
 
 describe('WriteView', () => {
@@ -38,12 +43,13 @@ describe('WriteView', () => {
       },
     } as unknown as ReturnType<typeof useApp>);
     mockedUpdatePersonalPost.mockResolvedValue(undefined);
+    mockedFetchRecommendedPersonalTags.mockResolvedValue(['기존태그', '추천태그']);
 
     const view = await render(<WriteView />);
 
     expect(view.getByText('✍ 기록 수정하기')).toBeOnTheScreen();
     expect(view.getByDisplayValue('기존 기록')).toBeOnTheScreen();
-    expect(view.getByText('#기존태그')).toBeOnTheScreen();
+    expect(view.getAllByText('#기존태그').at(0)).toBeOnTheScreen();
 
     await fireEvent.press(view.getByLabelText('sadness 감정 이미지'));
     await fireEvent.changeText(
@@ -63,5 +69,24 @@ describe('WriteView', () => {
     );
     expect(clearPersonalPostEdit).toHaveBeenCalledTimes(1);
     expect(setActiveTab).toHaveBeenCalledWith('feed');
+  });
+
+  it('개인 기록 작성 화면에 사용 빈도 기반 추천 태그를 표시한다', async () => {
+    mockedUseApp.mockReturnValue({
+      currentTheme: 'personal',
+      selectedGroup: null,
+      addPost: jest.fn(),
+      clearPersonalPostEdit: jest.fn(),
+      setActiveTab: jest.fn(),
+      editingPersonalPost: null,
+    } as unknown as ReturnType<typeof useApp>);
+    mockedFetchRecommendedPersonalTags.mockResolvedValue(['산책', '일상']);
+
+    const view = await render(<WriteView />);
+
+    await waitFor(() =>
+      expect(view.getByText('#산책')).toBeOnTheScreen(),
+    );
+    expect(view.getByText('#일상')).toBeOnTheScreen();
   });
 });

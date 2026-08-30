@@ -1,5 +1,9 @@
-import {useEffect, useMemo, useState} from 'react';
-import {createPersonalPost, updatePersonalPost} from '../../../services/personalFeed';
+import {useCallback, useEffect, useMemo, useState} from 'react';
+import {
+  createPersonalPost,
+  fetchRecommendedPersonalTags,
+  updatePersonalPost,
+} from '../../../services/personalFeed';
 import {useApp} from '../../../state/AppContext';
 import {EmotionType} from '../../../types';
 import {normalizeTags, parseTags} from '../model/tags';
@@ -20,9 +24,41 @@ export function useRecordForm() {
   const [photoUrl, setPhotoUrl] = useState<string | undefined>();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [recommendedTags, setRecommendedTags] = useState<string[]>([]);
+  const [isLoadingRecommendedTags, setIsLoadingRecommendedTags] =
+    useState(false);
+  const [recommendedTagError, setRecommendedTagError] = useState<
+    string | null
+  >(null);
   const isPersonal = currentTheme === 'personal';
   const isEditing = isPersonal && editingPersonalPost !== null;
   const tags = useMemo(() => normalizeTags(selectedTags), [selectedTags]);
+
+  const loadRecommendedTags = useCallback(async () => {
+    setIsLoadingRecommendedTags(true);
+    setRecommendedTagError(null);
+
+    try {
+      setRecommendedTags(await fetchRecommendedPersonalTags());
+    } catch (error) {
+      setRecommendedTagError(
+        error instanceof Error
+          ? error.message
+          : '추천 태그를 불러오지 못했어요.',
+      );
+    } finally {
+      setIsLoadingRecommendedTags(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isPersonal) {
+      setRecommendedTags([]);
+      setRecommendedTagError(null);
+      return;
+    }
+    loadRecommendedTags();
+  }, [isPersonal, loadRecommendedTags]);
 
   useEffect(() => {
     if (!editingPersonalPost || !isPersonal) {
@@ -106,9 +142,13 @@ export function useRecordForm() {
     currentTheme,
     emotion,
     isEditing,
+    isLoadingRecommendedTags,
     isPersonal,
     isSubmitting,
     photoUrl,
+    recommendedTagError,
+    recommendedTags,
+    retryRecommendedTags: loadRecommendedTags,
     selectedGroup,
     selectedTags,
     setContent,

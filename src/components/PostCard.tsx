@@ -83,7 +83,7 @@ export function PostCard({
           ]}
         >
           {theme === 'personal' ? (
-            <EmotionImage emotion={post.emotion} size={32} />
+            <EmotionImage emotion={post.emotion} size={37} />
           ) : (
             <Text style={styles.avatarText}>{post.author.nickname[0]}</Text>
           )}
@@ -116,10 +116,13 @@ export function PostCard({
           accessibilityLabel="게시물 메뉴"
           onTouchStart={event => event.stopPropagation()}
           onPress={() => setMoreMenuOpen(!isMenuOpen)}
-          style={styles.moreButton}
+          style={[
+            styles.moreButton,
+            theme === 'personal' && styles.personalMoreButton,
+          ]}
         >
           <MoreHorizontal
-            size={theme === 'personal' ? 18 : 16}
+            size={theme === 'personal' ? 20 : 16}
             color="#B4B7B2"
           />
         </Pressable>
@@ -230,7 +233,7 @@ export function PostCard({
               ]}
             >
               <Star
-                size={15}
+                size={17}
                 color={isRepresentative ? colors.personal.accent : '#9C958C'}
                 fill={isRepresentative ? `${colors.personal.accent}25` : 'none'}
                 strokeWidth={2}
@@ -320,10 +323,10 @@ function EmotionTitle({ post }: { post: Post }) {
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: 13,
-    marginBottom: 10,
-    padding: 13,
-    borderRadius: 14,
+    marginHorizontal: 14,
+    marginBottom: 12,
+    padding: 15,
+    borderRadius: 16,
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: '#ECECE7',
@@ -335,17 +338,17 @@ const styles = StyleSheet.create({
   },
   friendCard: { borderColor: '#E5F0E2' },
   personalCard: {
-    marginHorizontal: 12,
-    marginBottom: 12,
-    padding: 15,
-    borderRadius: 16,
+    marginHorizontal: 10,
+    marginBottom: 16,
+    padding: 18,
+    borderRadius: 18,
     borderWidth: 0,
   },
   header: { flexDirection: 'row', alignItems: 'center' },
   avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -353,33 +356,34 @@ const styles = StyleSheet.create({
   },
   friendAvatar: { backgroundColor: '#EAF2EE' },
   personalAvatar: { backgroundColor: '#EEF4EA' },
-  personalAvatarSize: { width: 36, height: 36, borderRadius: 18 },
-  avatarText: { fontSize: 12, fontWeight: '900', color: colors.ink },
+  personalAvatarSize: { width: 42, height: 42, borderRadius: 21 },
+  avatarText: { fontSize: 14, fontWeight: '900', color: colors.ink },
   authorBlock: { flex: 1, marginLeft: 8 },
-  author: { fontSize: 11, fontWeight: '900', color: colors.ink },
-  personalAuthor: { fontSize: 13 },
-  personalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  author: { fontSize: 13, fontWeight: '900', color: colors.ink },
+  personalAuthor: { fontSize: 17 },
+  personalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   representativeBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderWidth: 1,
     borderColor: '#F6D47A',
     borderRadius: radius.pill,
     backgroundColor: '#FFF9E8',
   },
   representativeBadgeText: {
-    fontSize: 7,
+    fontSize: 10,
     fontWeight: '800',
     color: '#E79D18',
   },
-  date: { fontSize: 7, color: colors.muted, marginTop: 3 },
-  personalDate: { fontSize: 8, marginTop: 4 },
+  date: { fontSize: 9, color: colors.muted, marginTop: 3 },
+  personalDate: { fontSize: 11, marginTop: 5 },
   moreButton: {
-    width: 30,
-    height: 30,
+    width: 34,
+    height: 34,
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
+  personalMoreButton: { width: 34, height: 34 },
   moreMenu: {
     position: 'absolute',
     top: 36,
@@ -401,19 +405,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  moreMenuText: { fontSize: 9, fontWeight: '800', color: colors.ink },
-  deleteMenuText: { fontSize: 9, fontWeight: '800', color: '#DC5A68' },
+  moreMenuText: { fontSize: 11, fontWeight: '800', color: colors.ink },
+  deleteMenuText: { fontSize: 11, fontWeight: '800', color: '#DC5A68' },
   content: {
     color: '#4B4C48',
-    fontSize: 10,
+    fontSize: 12,
     lineHeight: 17,
     marginTop: 12,
   },
-  personalContent: { fontSize: 12, lineHeight: 20, marginTop: 14 },
+  personalContent: { fontSize: 15, lineHeight: 24, marginTop: 16 },
   emotionShare: {
-    marginTop: 11,
-    minHeight: 105,
-    padding: 14,
+    marginTop: 13,
+    minHeight: 116,
+    padding: 16,
     borderWidth: 1.2,
     borderColor: '#2E3532',
     borderRadius: 10,
@@ -423,26 +427,26 @@ const styles = StyleSheet.create({
   emotionShareText: {
     marginTop: 8,
     textAlign: 'center',
-    fontSize: 10,
+    fontSize: 12,
     color: colors.ink,
   },
   emotionEmphasis: { fontWeight: '900' },
   emotionShareHint: {
     marginTop: 8,
-    fontSize: 7,
+    fontSize: 9,
     color: '#9A9B96',
     textAlign: 'center',
   },
   photo: {
-    height: 160,
-    marginTop: 12,
+    height: 172,
+    marginTop: 14,
     borderRadius: 10,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#2B211C',
   },
-  personalPhoto: { height: 176, marginTop: 14, borderRadius: 12 },
+  personalPhoto: { height: 198, marginTop: 16, borderRadius: 14 },
   photoGlow: {
     position: 'absolute',
     width: 190,
@@ -456,24 +460,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 5,
-    marginTop: 10,
+    gap: 6,
+    marginTop: 12,
   },
-  personalTags: { gap: 6, marginTop: 12 },
+  personalTags: { gap: 7, marginTop: 14 },
   tag: {
-    paddingHorizontal: 7,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  personalTag: { paddingHorizontal: 9, paddingVertical: 5 },
-  tagText: { fontSize: 7, fontWeight: '800' },
-  personalTagText: { fontSize: 8 },
+  personalTag: { paddingHorizontal: 10, paddingVertical: 6 },
+  tagText: { fontSize: 9, fontWeight: '800' },
+  personalTagText: { fontSize: 11 },
   representative: {
     marginLeft: 'auto',
-    minWidth: 82,
-    minHeight: 31,
+    minWidth: 94,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -483,7 +487,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: '#FCFBF9',
   },
-  representativeText: { fontSize: 9, fontWeight: '800', color: '#918D87' },
+  representativeText: { fontSize: 12, fontWeight: '800', color: '#918D87' },
   representativeSelected: {
     borderColor: `${colors.personal.accent}55`,
     backgroundColor: `${colors.personal.accent}12`,
@@ -514,8 +518,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  pickerEmoji: { fontSize: 13 },
-  pickerLabel: { fontSize: 8, fontWeight: '700', color: colors.ink },
+  pickerEmoji: { fontSize: 15 },
+  pickerLabel: { fontSize: 10, fontWeight: '700', color: colors.ink },
   actions: {
     minHeight: 32,
     flexDirection: 'row',
@@ -534,14 +538,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     backgroundColor: '#FEFFFE',
   },
-  actionLabel: { fontSize: 8, fontWeight: '800' },
-  reactionEmoji: { fontSize: 10 },
-  reactionCount: { fontSize: 8, fontWeight: '800', color: colors.ink },
+  actionLabel: { fontSize: 10, fontWeight: '800' },
+  reactionEmoji: { fontSize: 12 },
+  reactionCount: { fontSize: 10, fontWeight: '800', color: colors.ink },
   commentHint: {
     marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  commentText: { fontSize: 8, color: colors.muted },
+  commentText: { fontSize: 10, color: colors.muted },
 });

@@ -235,6 +235,12 @@ describe('FeedView', () => {
     expect(selectedEmotion.props.accessibilityState).toMatchObject({
       selected: true,
     });
+    expect(
+      view.getByTestId('representative-emotion-crown-2026-08-12-joy'),
+    ).toHaveTextContent('👑');
+    expect(
+      view.queryByTestId('representative-emotion-crown-2026-08-12-calm'),
+    ).toBeNull();
     await fireEvent.press(selectedEmotion);
     await waitFor(() => {
       expect(mockedClearRepresentativeEmotion).toHaveBeenCalledWith(
@@ -276,7 +282,7 @@ describe('FeedView', () => {
     expect(beginPersonalPostEdit).toHaveBeenCalledWith(post);
   });
 
-  it('조회 기간 선택 달력에 날짜별 대표 감정 이미지를 표시한다', async () => {
+  it('조회 기간 선택 달력에 날짜별 대표 감정 이미지를 표시하지 않는다', async () => {
     mockedFetchPersonalFeed.mockResolvedValue([]);
     mockedUseApp.mockReturnValue({
       currentTheme: 'personal',
@@ -296,7 +302,7 @@ describe('FeedView', () => {
       <FeedView calendarOpen onCalendarOpenChange={jest.fn()} />,
     );
 
-    expect(view.getByLabelText('calm 감정 이미지')).toBeOnTheScreen();
+    expect(view.queryByLabelText('calm 감정 이미지')).toBeNull();
   });
 });
 

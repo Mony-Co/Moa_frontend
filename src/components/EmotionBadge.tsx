@@ -39,5 +39,5 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   compact: {paddingHorizontal: 8, paddingVertical: 4},
-  label: {fontSize: 12, fontWeight: '800'},
+  label: {fontSize: 14, fontWeight: '800'},
 });

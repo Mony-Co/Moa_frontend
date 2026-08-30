@@ -14,18 +14,23 @@ import {
   toDateKey,
   WEEKDAYS,
 } from '../features/statistics/model/calendar';
+import {useWeeklyRepresentativeEmotions} from '../features/statistics/hooks/useWeeklyRepresentativeEmotions';
+import {
+  emotionFlowScoreLevels,
+  emotionFlowScoreOrder,
+  FLOW_CHART_HEIGHT,
+  getEmotionBarLayout,
+  getEmotionFlowY,
+  getEmotionLabel,
+  getEmotionScore,
+  getScoreFlowY,
+} from '../features/statistics/model/emotionFlow';
 import {useApp} from '../state/AppContext';
 import {colors} from '../theme';
-import {EmotionType} from '../types';
 
-const RECENT_EMOTIONS: EmotionType[] = [
-  'joy',
-  'sadness',
-  'calm',
-  'tired',
-  'calm',
-  'joy',
-  'calm',
+const EMOTION_SCORE_LEGEND_ROWS = [
+  emotionFlowScoreOrder.slice(0, 3),
+  emotionFlowScoreOrder.slice(3, 6),
 ];
 
 export function StatsView() {
@@ -37,6 +42,13 @@ export function StatsView() {
   const recentDates = useMemo(() => getRecentDates(today), [today]);
   const recentStart = recentDates[0];
   const recentEnd = recentDates[recentDates.length - 1];
+  const weeklyStartDate = toDateKey(recentStart);
+  const weeklyEndDate = toDateKey(recentEnd);
+  const {
+    emotionsByDate: weeklyRepresentativeEmotions,
+    retry: retryWeeklyRepresentativeEmotions,
+    status: weeklyRepresentativeEmotionStatus,
+  } = useWeeklyRepresentativeEmotions(weeklyStartDate, weeklyEndDate);
   const calendarYear = calendarDate.getFullYear();
   const calendarMonth = calendarDate.getMonth() + 1;
   const calendarDays = useMemo(
@@ -52,6 +64,13 @@ export function StatsView() {
         ]),
       ),
     [representativeEmotions],
+  );
+  const weeklyEmotions = useMemo(
+    () =>
+      recentDates.map(
+        date => weeklyRepresentativeEmotions[toDateKey(date)] ?? null,
+      ),
+    [recentDates, weeklyRepresentativeEmotions],
   );
 
   const moveMonth = (offset: number) => {
@@ -131,70 +150,148 @@ export function StatsView() {
         <View style={styles.cardHeader}>
           <View style={styles.cardTitleRow}>
             <TrendingUp size={14} color={colors.personal.accent} />
-            <Text style={styles.cardTitle}>최근 7일 감정 흐름</Text>
+            <Text style={styles.cardTitle}>이번 주 감정 흐름</Text>
           </View>
           <View style={styles.periodBadge}>
-            <Text style={styles.periodBadgeText}>
+            <Text testID="emotion-flow-period" style={styles.periodBadgeText}>
               {formatShortDate(recentStart)} - {formatShortDate(recentEnd)}
             </Text>
           </View>
         </View>
-        <Text style={styles.chartSubtitle}>날짜별 대표 감정의 흐름</Text>
+        <Text style={styles.chartSubtitle}>
+          대표 감정을 기준으로 보여주는 막대 그래프예요.
+        </Text>
         <View style={styles.chart}>
-          <View style={styles.chartCanvas}>
-            {[styles.gridOne, styles.gridTwo, styles.gridThree].map(
-              (gridStyle, index) => (
+          <View style={styles.chartLayout}>
+            <View
+              accessibilityLabel="감정 점수 세로축"
+              style={styles.chartYAxis}>
+              {emotionFlowScoreLevels.map(score => (
+                <Text
+                  key={score}
+                  style={[
+                    styles.chartAxisLabel,
+                    {top: getScoreFlowY(score) - 6},
+                  ]}>
+                  {score}점
+                </Text>
+              ))}
+            </View>
+            <View style={styles.chartPlot}>
+              <View style={styles.chartCanvas}>
+                {emotionFlowScoreLevels.map(score => (
+                  <View
+                    key={score}
+                    style={[styles.gridLine, {top: getScoreFlowY(score)}]}
+                  />
+                ))}
                 <View
-                  key={`grid-${index}`}
-                  style={[styles.gridLine, gridStyle]}
-                />
-              ),
-            )}
-            <View style={[styles.lineSegment, styles.lineOne]} />
-            <View style={[styles.lineSegment, styles.lineTwo]} />
-            <View style={[styles.lineSegment, styles.lineThree]} />
-            <View style={[styles.lineSegment, styles.lineFour]} />
-            <View style={[styles.lineSegment, styles.lineFive]} />
-            <View style={[styles.lineSegment, styles.lineSix]} />
-            {[
-              styles.pointOne,
-              styles.pointTwo,
-              styles.pointThree,
-              styles.pointFour,
-              styles.pointFive,
-              styles.pointSix,
-              styles.pointSeven,
-            ].map((pointStyle, index) => (
-              <View
-                key={`point-${index}`}
-                style={[styles.chartPoint, pointStyle]}
-              />
-            ))}
-          </View>
-          <View style={styles.chartEmotions}>
-            {RECENT_EMOTIONS.map((emotion, index) => (
-              <EmotionImage
-                key={`${emotion}-${index}`}
-                emotion={emotion}
-                size={25}
-              />
-            ))}
-          </View>
-          <View style={styles.chartLabels}>
-            {recentDates.map(date => (
-              <Text key={toDateKey(date)} style={styles.chartLabel}>
-                {WEEKDAYS[date.getDay()]}
-              </Text>
-            ))}
+                  accessibilityLabel="이번 주 감정 점수 막대 그래프"
+                  style={styles.chartBarColumns}>
+                  {weeklyEmotions.map((emotion, index) =>
+                    emotion ? (
+                      <View key={`${emotion}-${index}`} style={styles.chartBarColumn}>
+                        <View
+                          testID={`emotion-flow-bar-${index}`}
+                          style={[
+                            styles.chartBar,
+                            getEmotionBarLayout(emotion),
+                          ]}
+                        />
+                        <View
+                          pointerEvents="none"
+                          accessibilityLabel={`${
+                            WEEKDAYS[recentDates[index].getDay()]
+                          } ${getEmotionLabel(emotion)} ${getEmotionScore(
+                            emotion,
+                          )}점`}
+                          style={[
+                            styles.chartEmotionMarker,
+                            {top: getEmotionFlowY(emotion) - 16},
+                          ]}>
+                          <EmotionImage emotion={emotion} size={24} />
+                        </View>
+                      </View>
+                    ) : (
+                      <View key={`unselected-${index}`} style={styles.chartBarColumn} />
+                    ),
+                  )}
+                </View>
+                {weeklyRepresentativeEmotionStatus === 'loading' ? (
+                  <View style={styles.chartStatusOverlay}>
+                    <Text style={styles.chartStatusText}>
+                      대표 감정을 불러오는 중이에요.
+                    </Text>
+                  </View>
+                ) : null}
+                {weeklyRepresentativeEmotionStatus === 'error' ? (
+                  <View style={styles.chartStatusOverlay}>
+                    <Text style={styles.chartStatusText}>
+                      대표 감정을 불러오지 못했어요.
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="대표 감정 다시 불러오기"
+                      onPress={retryWeeklyRepresentativeEmotions}
+                      style={styles.chartRetryButton}>
+                      <Text style={styles.chartRetryText}>다시 시도</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.chartDayColumns}>
+                {recentDates.map((date, index) => (
+                  <View key={toDateKey(date)} style={styles.chartDayColumn}>
+                    <Text style={styles.chartDayLabel}>
+                      {WEEKDAYS[date.getDay()]}
+                    </Text>
+                    {weeklyRepresentativeEmotionStatus === 'ready' &&
+                    !weeklyEmotions[index] ? (
+                      <Text
+                        testID={`emotion-flow-unselected-${index}`}
+                        style={styles.chartDayMissingLabel}>
+                        미지정
+                      </Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            </View>
           </View>
         </View>
-        <View style={styles.summary}>
-          <Text style={styles.summaryTitle}>
-            최근 7일에는 평온한 날이 가장 많았어요
-          </Text>
-          <Text style={styles.summaryText}>
-            마지막 기록이 같은 수라면 가장 최근에 남긴 감정을 대표로 표시해요.
-          </Text>
+        <View style={styles.chartLegend}>
+          {EMOTION_SCORE_LEGEND_ROWS.map((emotions, rowIndex) => (
+            <View
+              key={`emotion-score-legend-row-${rowIndex}`}
+              testID={`emotion-score-legend-row-${rowIndex}`}
+              style={styles.chartLegendRow}>
+              {emotions.map(emotion => {
+                const isHighlighted = weeklyEmotions.includes(emotion);
+
+                return (
+                  <View
+                    key={emotion}
+                    testID={`emotion-score-legend-${emotion}`}
+                    style={[
+                      styles.chartLegendItem,
+                      isHighlighted && styles.chartLegendItemHighlighted,
+                    ]}>
+                    <EmotionImage emotion={emotion} size={15} />
+                    <Text style={styles.chartLegendText}>
+                      {getEmotionLabel(emotion)}{' '}
+                      <Text
+                        style={[
+                          styles.chartLegendScore,
+                          isHighlighted && styles.chartLegendScoreHighlighted,
+                        ]}>
+                        {getEmotionScore(emotion)}점
+                      </Text>
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
         </View>
       </View>
     </ScrollView>
@@ -202,18 +299,18 @@ export function StatsView() {
 }
 
 const styles = StyleSheet.create({
-  content: {padding: 13, paddingBottom: 25},
+  content: {padding: 16, paddingBottom: 30},
   card: {
-    padding: 13,
-    borderRadius: 13,
+    padding: 15,
+    borderRadius: 15,
     borderWidth: 1,
     borderColor: '#EEEAE3',
     backgroundColor: colors.white,
   },
   chartCard: {
-    marginTop: 12,
-    padding: 13,
-    borderRadius: 13,
+    marginTop: 14,
+    padding: 15,
+    borderRadius: 15,
     borderWidth: 1,
     borderColor: '#EEEAE3',
     backgroundColor: colors.white,
@@ -224,42 +321,42 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   cardTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  cardTitle: {fontSize: 10, fontWeight: '900', color: colors.ink},
+  cardTitle: {fontSize: 12, fontWeight: '900', color: colors.ink},
   monthNavigation: {flexDirection: 'row', alignItems: 'center', gap: 2},
   monthButton: {
-    width: 27,
-    height: 27,
+    width: 31,
+    height: 31,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
   },
-  month: {fontSize: 8, fontWeight: '800', color: '#666762'},
+  month: {fontSize: 10, fontWeight: '800', color: '#666762'},
   weekRow: {marginTop: 15, flexDirection: 'row'},
   weekLabel: {
     width: '14.285%',
     textAlign: 'center',
-    fontSize: 6,
+    fontSize: 8,
     fontWeight: '700',
     color: colors.muted,
   },
   grid: {marginTop: 4, flexDirection: 'row', flexWrap: 'wrap'},
   cell: {
     width: '14.285%',
-    height: 43,
+    height: 47,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectedCell: {
-    width: 32,
-    height: 39,
-    borderRadius: 9,
+    width: 40,
+    height: 45,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: colors.personal.accent,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.personal.soft,
   },
-  dayNumber: {fontSize: 6, color: '#72736F'},
+  dayNumber: {fontSize: 12, lineHeight: 14, color: '#72736F'},
   sunday: {color: '#EE7A8D'},
   saturday: {color: '#67A9BE'},
   periodBadge: {
@@ -269,17 +366,78 @@ const styles = StyleSheet.create({
     backgroundColor: colors.personal.soft,
   },
   periodBadgeText: {
-    fontSize: 6,
+    fontSize: 9,
     fontWeight: '800',
     color: colors.personal.accent,
   },
-  chartSubtitle: {marginTop: 5, fontSize: 6, color: colors.muted},
+  chartSubtitle: {marginTop: 5, fontSize: 8, color: colors.muted},
   chart: {marginTop: 9},
+  chartLayout: {flexDirection: 'row'},
+  chartYAxis: {
+    width: 34,
+    height: FLOW_CHART_HEIGHT,
+    position: 'relative',
+  },
+  chartAxisLabel: {
+    position: 'absolute',
+    right: 5,
+    fontSize: 8,
+    color: colors.muted,
+  },
+  chartPlot: {flex: 1},
   chartCanvas: {
-    height: 106,
-    marginHorizontal: 8,
+    height: FLOW_CHART_HEIGHT,
     overflow: 'hidden',
     backgroundColor: '#FFFCF8',
+  },
+  chartBarColumns: {
+    ...StyleSheet.absoluteFill,
+    flexDirection: 'row',
+  },
+  chartBarColumn: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  chartBar: {
+    position: 'absolute',
+    width: 12,
+    borderRadius: 6,
+    backgroundColor: colors.personal.accent,
+  },
+  chartStatusOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: '#FFFCF8E6',
+  },
+  chartStatusText: {fontSize: 9, fontWeight: '700', color: colors.muted},
+  chartRetryButton: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: colors.personal.soft,
+  },
+  chartRetryText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: colors.personal.accent,
+  },
+  chartEmotionMarker: {
+    position: 'absolute',
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+    shadowColor: '#6B6258',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    elevation: 2,
   },
   gridLine: {
     position: 'absolute',
@@ -288,90 +446,41 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: '#ECEDE9',
   },
-  gridOne: {top: 24},
-  gridTwo: {top: 52},
-  gridThree: {top: 80},
-  lineSegment: {
-    position: 'absolute',
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.personal.accent,
-    transformOrigin: 'left center',
-  },
-  lineOne: {
-    left: '4%',
-    top: 37,
-    width: '18%',
-    transform: [{rotate: '41deg'}],
-  },
-  lineTwo: {
-    left: '21%',
-    top: 82,
-    width: '20%',
-    transform: [{rotate: '-43deg'}],
-  },
-  lineThree: {
-    left: '39%',
-    top: 38,
-    width: '20%',
-    transform: [{rotate: '11deg'}],
-  },
-  lineFour: {
-    left: '58%',
-    top: 49,
-    width: '19%',
-    transform: [{rotate: '15deg'}],
-  },
-  lineFive: {
-    left: '65%',
-    top: 63,
-    width: '18%',
-    transform: [{rotate: '6deg'}],
-  },
-  lineSix: {
-    left: '81%',
-    top: 66,
-    width: '18%',
-    transform: [{rotate: '-22deg'}],
-  },
-  chartPoint: {
-    position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: colors.personal.accent,
-    backgroundColor: colors.personal.background,
-  },
-  pointOne: {left: '3%', top: 33},
-  pointTwo: {left: '17%', top: 77},
-  pointThree: {left: '33%', top: 34},
-  pointFour: {left: '49%', top: 45},
-  pointFive: {left: '65%', top: 59},
-  pointSix: {left: '81%', top: 62},
-  pointSeven: {right: '3%', top: 42},
-  chartEmotions: {
-    position: 'absolute',
-    top: 23,
-    left: 5,
-    right: 5,
+  chartDayColumns: {
+    marginTop: 7,
     flexDirection: 'row',
-    justifyContent: 'space-between',
   },
-  chartLabels: {marginTop: -6, flexDirection: 'row'},
-  chartLabel: {
+  chartDayColumn: {
     flex: 1,
-    textAlign: 'center',
-    fontSize: 6,
-    fontWeight: '700',
-    color: colors.muted,
+    alignItems: 'center',
   },
-  summary: {
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 8,
-    backgroundColor: '#FFF9F0',
+  chartDayLabel: {fontSize: 8, color: colors.muted},
+  chartDayMissingLabel: {marginTop: 2, fontSize: 7, color: '#A59F96'},
+  chartLegend: {
+    marginTop: 14,
+    gap: 8,
   },
-  summaryTitle: {fontSize: 8, fontWeight: '900', color: '#5D5A55'},
-  summaryText: {marginTop: 4, fontSize: 6, lineHeight: 10, color: colors.muted},
+  chartLegendRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  chartLegendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 18,
+    backgroundColor: colors.white,
+  },
+  chartLegendItemHighlighted: {
+    borderColor: '#FFC8B5',
+    backgroundColor: '#FFF4ED',
+  },
+  chartLegendText: {fontSize: 8, fontWeight: '800', color: colors.body},
+  chartLegendScore: {color: colors.muted},
+  chartLegendScoreHighlighted: {color: colors.personal.accent},
 });
