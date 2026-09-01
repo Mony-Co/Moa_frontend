@@ -29,6 +29,7 @@ export function PostCard({
   onReaction,
   isRepresentative = false,
   onRepresentativeSelect,
+  onRepresentativeClear,
   onEdit,
   onDelete,
   menuOpen: controlledMenuOpen,
@@ -39,6 +40,7 @@ export function PostCard({
   onReaction: (postId: string, reaction: ReactionType) => void;
   isRepresentative?: boolean;
   onRepresentativeSelect?: () => void;
+  onRepresentativeClear?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
   menuOpen?: boolean;
@@ -79,6 +81,7 @@ export function PostCard({
           style={[
             styles.avatar,
             theme === 'friends' ? styles.friendAvatar : styles.personalAvatar,
+            theme === 'friends' && styles.friendAvatarSize,
             theme === 'personal' && styles.personalAvatarSize,
           ]}
         >
@@ -103,10 +106,16 @@ export function PostCard({
               ) : null}
             </View>
           ) : (
-            <Text style={styles.author}>{post.author.nickname}</Text>
+            <Text style={[styles.author, styles.friendAuthor]}>
+              {post.author.nickname}
+            </Text>
           )}
           <Text
-            style={[styles.date, theme === 'personal' && styles.personalDate]}
+            style={[
+              styles.date,
+              theme === 'personal' && styles.personalDate,
+              theme === 'friends' && styles.friendDate,
+            ]}
           >
             {date} (월)
           </Text>
@@ -178,6 +187,7 @@ export function PostCard({
           style={[
             styles.content,
             theme === 'personal' && styles.personalContent,
+            theme === 'friends' && styles.friendContent,
           ]}
         >
           {post.content}
@@ -231,8 +241,16 @@ export function PostCard({
               accessibilityLabel={
                 isRepresentative ? '대표 감정 해제' : '대표 감정으로 지정'
               }
-              disabled={!onRepresentativeSelect}
-              onPress={onRepresentativeSelect}
+              disabled={
+                isRepresentative
+                  ? !onRepresentativeClear
+                  : !onRepresentativeSelect
+              }
+              onPress={
+                isRepresentative
+                  ? onRepresentativeClear
+                  : onRepresentativeSelect
+              }
               style={[
                 styles.representative,
                 isRepresentative && styles.representativeSelected,
@@ -282,7 +300,10 @@ export function PostCard({
               accessibilityRole="button"
               accessibilityLabel="공감 반응 선택"
               onPress={() => setPickerOpen(value => !value)}
-              style={[styles.reaction, pickerOpen && { borderColor: accent }]}
+              style={[
+                styles.reaction,
+                pickerOpen && styles.reactionSelected,
+              ]}
             >
               <Smile size={13} color={accent} />
               <Text style={[styles.actionLabel, { color: accent }]}>공감</Text>
@@ -342,7 +363,13 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 1,
   },
-  friendCard: { borderColor: '#E5F0E2' },
+  friendCard: {
+    marginHorizontal: 10,
+    marginBottom: 16,
+    padding: 18,
+    borderRadius: 18,
+    borderColor: colors.friends.border,
+  },
   personalCard: {
     marginHorizontal: 10,
     marginBottom: 16,
@@ -361,12 +388,14 @@ const styles = StyleSheet.create({
     borderColor: '#DDE3DE',
   },
   friendAvatar: { backgroundColor: '#EAF2EE' },
+  friendAvatarSize: {width: 42, height: 42, borderRadius: 21},
   personalAvatar: { backgroundColor: '#EEF4EA' },
   personalAvatarSize: { width: 42, height: 42, borderRadius: 21 },
   avatarText: { fontSize: 14, fontWeight: '900', color: colors.ink },
   authorBlock: { flex: 1, marginLeft: 8 },
   author: { fontSize: 13, fontWeight: '900', color: colors.ink },
   personalAuthor: { fontSize: 17 },
+  friendAuthor: {fontSize: 15},
   personalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   representativeBadge: {
     paddingHorizontal: 8,
@@ -383,6 +412,7 @@ const styles = StyleSheet.create({
   },
   date: { fontSize: 9, color: colors.muted, marginTop: 3 },
   personalDate: { fontSize: 11, marginTop: 5 },
+  friendDate: {fontSize: 11, marginTop: 5},
   moreButton: {
     width: 34,
     height: 34,
@@ -420,26 +450,29 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   personalContent: { fontSize: 15, lineHeight: 24, marginTop: 16 },
+  friendContent: {fontSize: 15, lineHeight: 24, marginTop: 16},
   emotionShare: {
     marginTop: 13,
-    minHeight: 116,
-    padding: 16,
+    minHeight: 132,
+    padding: 18,
     borderWidth: 1.2,
-    borderColor: '#2E3532',
+    borderColor: colors.friends.border,
     borderRadius: 10,
+    backgroundColor: '#F7FAF9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   emotionShareText: {
     marginTop: 8,
     textAlign: 'center',
-    fontSize: 12,
+    fontSize: 15,
+    lineHeight: 22,
     color: colors.ink,
   },
   emotionEmphasis: { fontWeight: '900' },
   emotionShareHint: {
     marginTop: 8,
-    fontSize: 9,
+    fontSize: 11,
     color: '#9A9B96',
     textAlign: 'center',
   },
@@ -478,7 +511,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   personalTag: { paddingHorizontal: 10, paddingVertical: 6 },
-  tagText: { fontSize: 9, fontWeight: '800' },
+  tagText: {fontSize: 10, fontWeight: '800'},
   personalTagText: { fontSize: 11 },
   representative: {
     marginLeft: 'auto',
@@ -534,24 +567,28 @@ const styles = StyleSheet.create({
     marginTop: 9,
   },
   reaction: {
-    height: 27,
+    height: 32,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderColor: '#E2E6E2',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    backgroundColor: '#FEFFFE',
+    borderColor: '#F0F0EB',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    backgroundColor: '#FAFAF9',
   },
-  actionLabel: { fontSize: 10, fontWeight: '800' },
-  reactionEmoji: { fontSize: 12 },
-  reactionCount: { fontSize: 10, fontWeight: '800', color: colors.ink },
+  reactionSelected: {
+    borderColor: colors.friends.border,
+    backgroundColor: colors.friends.soft,
+  },
+  actionLabel: {fontSize: 11, fontWeight: '800'},
+  reactionEmoji: {fontSize: 13},
+  reactionCount: {fontSize: 11, fontWeight: '800', color: colors.ink},
   commentHint: {
     marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
   },
-  commentText: { fontSize: 10, color: colors.muted },
+  commentText: {fontSize: 11, color: colors.muted},
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Modal,
   Pressable,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -11,7 +12,6 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {
   CalendarDays,
   Check,
-  ChevronDown,
   LogOut,
   Menu,
   Pencil,
@@ -37,15 +37,15 @@ export function MainScreen() {
     changeTheme,
     selectGroup,
     logout,
-    groupPickerOpen,
     isPersonal,
     menuOpen,
     nickname,
+    friendCalendarOpen,
     personalCalendarOpen,
     profileEditing,
-    setGroupPickerOpen,
     setMenuOpen,
     setNickname,
+    setFriendCalendarOpen,
     setPersonalCalendarOpen,
     setProfileEditing,
     switchTheme,
@@ -56,6 +56,12 @@ export function MainScreen() {
   return (
     <SafeAreaView
       style={[styles.safeArea, {backgroundColor: palette.background}]}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor={palette.background}
+      />
+      <View
+        style={[styles.mainContent, {backgroundColor: palette.background}]}>
       <View
         style={[
           styles.header,
@@ -68,22 +74,13 @@ export function MainScreen() {
           <Menu size={isPersonal ? 22 : 20} color="#45534D" />
         </Pressable>
 
-        <Pressable
-          accessibilityRole={isPersonal ? undefined : 'button'}
-          accessibilityLabel={
-            isPersonal ? undefined : '친구 그룹 선택'
-          }
-          onPress={() => !isPersonal && setGroupPickerOpen(true)}
-          style={styles.headerCenter}>
+        <View style={styles.headerCenter}>
           <View style={[styles.dot, {backgroundColor: palette.accent}]} />
           <Text
             style={[styles.headerTitle, isPersonal && styles.personalHeaderTitle]}>
             {isPersonal ? '개인 피드' : selectedGroup?.name ?? '친구 피드'}
           </Text>
-          {!isPersonal ? (
-            <ChevronDown size={12} color={colors.muted} />
-          ) : null}
-        </Pressable>
+        </View>
 
         {activeTab !== 'stats' ? (
           <Pressable
@@ -93,6 +90,8 @@ export function MainScreen() {
               setActiveTab('feed');
               if (isPersonal) {
                 setPersonalCalendarOpen(true);
+              } else {
+                setFriendCalendarOpen(true);
               }
             }}
             style={styles.calendarButton}>
@@ -106,8 +105,12 @@ export function MainScreen() {
       <View style={styles.body}>
         {activeTab === 'feed' ? (
           <FeedView
-            calendarOpen={personalCalendarOpen}
-            onCalendarOpenChange={setPersonalCalendarOpen}
+            calendarOpen={
+              isPersonal ? personalCalendarOpen : friendCalendarOpen
+            }
+            onCalendarOpenChange={
+              isPersonal ? setPersonalCalendarOpen : setFriendCalendarOpen
+            }
           />
         ) : null}
         {activeTab === 'write' ? <WriteView /> : null}
@@ -161,46 +164,6 @@ export function MainScreen() {
           );
         })}
       </View>
-
-      <Modal
-        visible={groupPickerOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setGroupPickerOpen(false)}>
-        <Pressable
-          style={styles.clearBackdrop}
-          onPress={() => setGroupPickerOpen(false)}>
-          <Pressable style={styles.groupPicker} onPress={() => undefined}>
-            {groups.map(group => {
-              const selected = group.id === selectedGroup?.id;
-              return (
-                <Pressable
-                  key={group.id}
-                  onPress={() => {
-                    selectGroup(group.id);
-                    setGroupPickerOpen(false);
-                  }}
-                  style={styles.groupPickerRow}>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.groupPickerText,
-                      selected && {color: colors.friends.accent},
-                    ]}>
-                    {group.name}
-                  </Text>
-                  <Text style={styles.groupPickerCount}>
-                    {group.members.length}명
-                  </Text>
-                  {selected ? (
-                    <Check size={13} color={colors.friends.accent} />
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </Pressable>
-        </Pressable>
-      </Modal>
 
       <Modal
         visible={menuOpen}
@@ -322,6 +285,7 @@ export function MainScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+      </View>
     </SafeAreaView>
   );
 }
@@ -364,7 +328,8 @@ function ThemeCard({
 }
 
 const styles = StyleSheet.create({
-  safeArea: {flex: 1},
+  safeArea: {flex: 1, backgroundColor: colors.white},
+  mainContent: {flex: 1},
   header: {
     height: 56,
     paddingHorizontal: 13,
@@ -432,37 +397,6 @@ const styles = StyleSheet.create({
   },
   tabLabel: {marginTop: 4, fontSize: 10, fontWeight: '700', color: '#C2C5C1'},
   tabDot: {width: 4, height: 4, borderRadius: 2, marginTop: 4},
-  clearBackdrop: {flex: 1, backgroundColor: 'rgba(0,0,0,0.04)'},
-  groupPicker: {
-    position: 'absolute',
-    top: 70,
-    alignSelf: 'center',
-    width: 194,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#DCE5E0',
-    backgroundColor: colors.white,
-    shadowColor: '#3A4B44',
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
-    elevation: 7,
-  },
-  groupPickerRow: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  groupPickerText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.ink,
-  },
-  groupPickerCount: {fontSize: 10, color: colors.muted},
   backdrop: {flex: 1, backgroundColor: 'rgba(20,25,22,0.35)'},
   drawer: {
     width: '78%',

@@ -38,7 +38,7 @@ describe('StatsView', () => {
     mockedFetchPersonalFeed.mockReset();
   });
 
-  it('대표 감정이 없는 날은 미지정으로 표시하고 막대를 숨긴다', async () => {
+  it('대표 감정이 없는 날은 막대를 숨긴다', async () => {
     mockedUseApp.mockReturnValue({
       representativeEmotions: {},
     } as ReturnType<typeof useApp>);
@@ -52,7 +52,7 @@ describe('StatsView', () => {
     ).toBeOnTheScreen();
     expect(view.getByLabelText('이번 주 감정 점수 막대 그래프')).toBeOnTheScreen();
     expect(view.getByTestId('emotion-flow-period')).toHaveStyle({
-      fontSize: 9,
+      fontSize: 10,
     });
     expect(view.getByLabelText('감정 점수 세로축')).toBeOnTheScreen();
     expect(view.queryByText('중앙 점선 = 기준선 (3점)')).toBeNull();
@@ -60,7 +60,7 @@ describe('StatsView', () => {
     expect(
       view.queryByText('최근 7일에는 평온한 날이 가장 많았어요'),
     ).toBeNull();
-    expect(await view.findAllByText('미지정')).toHaveLength(7);
+    expect(view.queryByText('미지정')).toBeNull();
     expect(view.getByTestId('emotion-score-legend-joy')).toBeOnTheScreen();
     expect(view.getByTestId('emotion-score-legend-anger')).toBeOnTheScreen();
     expect(
@@ -93,13 +93,13 @@ describe('StatsView', () => {
 
     expect(await view.findByTestId('emotion-flow-bar-5')).toHaveStyle({
       top: 20,
-      height: 110,
+      height: 120,
     });
     expect(view.getByTestId('emotion-flow-bar-6')).toHaveStyle({
-      top: 42,
-      height: 88,
+      top: 44,
+      height: 96,
     });
-    expect(view.getAllByText('미지정')).toHaveLength(5);
+    expect(view.queryByText('미지정')).toBeNull();
     expect(view.getByTestId('emotion-score-legend-joy')).toBeOnTheScreen();
     expect(view.getByTestId('emotion-score-legend-calm')).toBeOnTheScreen();
     expect(view.getByTestId('emotion-score-legend-tired')).toBeOnTheScreen();

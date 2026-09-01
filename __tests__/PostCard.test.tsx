@@ -25,7 +25,11 @@ const joyPost: Post = {
 };
 
 function RepresentativeEmotionCards() {
-  const { representativeEmotions, toggleRepresentativeEmotion } = useApp();
+  const {
+    representativeEmotions,
+    toggleRepresentativeEmotion,
+    clearRepresentativeEmotion,
+  } = useApp();
 
   return (
     <View>
@@ -39,6 +43,9 @@ function RepresentativeEmotionCards() {
             onReaction={jest.fn()}
             isRepresentative={representative?.postId === post.id}
             onRepresentativeSelect={() => toggleRepresentativeEmotion(post)}
+            onRepresentativeClear={() =>
+              clearRepresentativeEmotion(post.recordDate ?? '')
+            }
           />
         );
       })}

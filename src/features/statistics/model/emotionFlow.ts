@@ -1,6 +1,6 @@
 import {EmotionType} from '../../../types';
 
-export const FLOW_CHART_HEIGHT = 150;
+export const FLOW_CHART_HEIGHT = 160;
 
 export const emotionFlowScoreOrder: EmotionType[] = [
   'joy',

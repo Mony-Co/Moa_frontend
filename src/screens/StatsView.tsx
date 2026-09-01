@@ -149,7 +149,7 @@ export function StatsView() {
       <View style={styles.chartCard}>
         <View style={styles.cardHeader}>
           <View style={styles.cardTitleRow}>
-            <TrendingUp size={14} color={colors.personal.accent} />
+            <TrendingUp size={17} color={colors.personal.accent} />
             <Text style={styles.cardTitle}>이번 주 감정 흐름</Text>
           </View>
           <View style={styles.periodBadge}>
@@ -207,9 +207,9 @@ export function StatsView() {
                           )}점`}
                           style={[
                             styles.chartEmotionMarker,
-                            {top: getEmotionFlowY(emotion) - 16},
+                            {top: getEmotionFlowY(emotion) - 18},
                           ]}>
-                          <EmotionImage emotion={emotion} size={24} />
+                          <EmotionImage emotion={emotion} size={26} />
                         </View>
                       </View>
                     ) : (
@@ -240,19 +240,11 @@ export function StatsView() {
                 ) : null}
               </View>
               <View style={styles.chartDayColumns}>
-                {recentDates.map((date, index) => (
+                {recentDates.map(date => (
                   <View key={toDateKey(date)} style={styles.chartDayColumn}>
                     <Text style={styles.chartDayLabel}>
                       {WEEKDAYS[date.getDay()]}
                     </Text>
-                    {weeklyRepresentativeEmotionStatus === 'ready' &&
-                    !weeklyEmotions[index] ? (
-                      <Text
-                        testID={`emotion-flow-unselected-${index}`}
-                        style={styles.chartDayMissingLabel}>
-                        미지정
-                      </Text>
-                    ) : null}
                   </View>
                 ))}
               </View>
@@ -276,7 +268,7 @@ export function StatsView() {
                       styles.chartLegendItem,
                       isHighlighted && styles.chartLegendItemHighlighted,
                     ]}>
-                    <EmotionImage emotion={emotion} size={15} />
+                    <EmotionImage emotion={emotion} size={17} />
                     <Text style={styles.chartLegendText}>
                       {getEmotionLabel(emotion)}{' '}
                       <Text
@@ -308,9 +300,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   chartCard: {
-    marginTop: 14,
-    padding: 15,
-    borderRadius: 15,
+    marginTop: 16,
+    padding: 18,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: '#EEEAE3',
     backgroundColor: colors.white,
@@ -320,8 +312,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  cardTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  cardTitle: {fontSize: 12, fontWeight: '900', color: colors.ink},
+  cardTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 7},
+  cardTitle: {fontSize: 14, fontWeight: '900', color: colors.ink},
   monthNavigation: {flexDirection: 'row', alignItems: 'center', gap: 2},
   monthButton: {
     width: 31,
@@ -360,28 +352,28 @@ const styles = StyleSheet.create({
   sunday: {color: '#EE7A8D'},
   saturday: {color: '#67A9BE'},
   periodBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
     backgroundColor: colors.personal.soft,
   },
   periodBadgeText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     color: colors.personal.accent,
   },
-  chartSubtitle: {marginTop: 5, fontSize: 8, color: colors.muted},
-  chart: {marginTop: 9},
+  chartSubtitle: {marginTop: 6, fontSize: 10, color: colors.muted},
+  chart: {marginTop: 12},
   chartLayout: {flexDirection: 'row'},
   chartYAxis: {
-    width: 34,
+    width: 38,
     height: FLOW_CHART_HEIGHT,
     position: 'relative',
   },
   chartAxisLabel: {
     position: 'absolute',
-    right: 5,
-    fontSize: 8,
+    right: 6,
+    fontSize: 9,
     color: colors.muted,
   },
   chartPlot: {flex: 1},
@@ -400,8 +392,8 @@ const styles = StyleSheet.create({
   },
   chartBar: {
     position: 'absolute',
-    width: 12,
-    borderRadius: 6,
+    width: 14,
+    borderRadius: 7,
     backgroundColor: colors.personal.accent,
   },
   chartStatusOverlay: {
@@ -411,27 +403,27 @@ const styles = StyleSheet.create({
     gap: 7,
     backgroundColor: '#FFFCF8E6',
   },
-  chartStatusText: {fontSize: 9, fontWeight: '700', color: colors.muted},
+  chartStatusText: {fontSize: 10, fontWeight: '700', color: colors.muted},
   chartRetryButton: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 11,
     backgroundColor: colors.personal.soft,
   },
   chartRetryText: {
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: '800',
     color: colors.personal.accent,
   },
   chartEmotionMarker: {
     position: 'absolute',
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 18,
     backgroundColor: colors.white,
     shadowColor: '#6B6258',
     shadowOffset: {width: 0, height: 2},
@@ -447,40 +439,39 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECEDE9',
   },
   chartDayColumns: {
-    marginTop: 7,
+    marginTop: 9,
     flexDirection: 'row',
   },
   chartDayColumn: {
     flex: 1,
     alignItems: 'center',
   },
-  chartDayLabel: {fontSize: 8, color: colors.muted},
-  chartDayMissingLabel: {marginTop: 2, fontSize: 7, color: '#A59F96'},
+  chartDayLabel: {fontSize: 9, color: colors.muted},
   chartLegend: {
-    marginTop: 14,
-    gap: 8,
+    marginTop: 16,
+    gap: 9,
   },
   chartLegendRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 8,
+    gap: 9,
   },
   chartLegendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 18,
+    borderRadius: 20,
     backgroundColor: colors.white,
   },
   chartLegendItemHighlighted: {
     borderColor: '#FFC8B5',
     backgroundColor: '#FFF4ED',
   },
-  chartLegendText: {fontSize: 8, fontWeight: '800', color: colors.body},
+  chartLegendText: {fontSize: 9, fontWeight: '800', color: colors.body},
   chartLegendScore: {color: colors.muted},
   chartLegendScoreHighlighted: {color: colors.personal.accent},
 });

@@ -32,8 +32,8 @@ describe('프론트엔드 기능 모델', () => {
     expect(getEmotionScore('calm')).toBe(4);
     expect(getEmotionScore('tired')).toBe(2.5);
     expect(getEmotionFlowY('joy')).toBeLessThan(getEmotionFlowY('tired'));
-    expect(getEmotionBarLayout('joy')).toEqual({top: 20, height: 110});
-    expect(getEmotionBarLayout('tired')).toEqual({top: 75, height: 55});
+    expect(getEmotionBarLayout('joy')).toEqual({top: 20, height: 120});
+    expect(getEmotionBarLayout('tired')).toEqual({top: 80, height: 60});
   });
 
 });

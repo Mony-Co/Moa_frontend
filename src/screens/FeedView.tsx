@@ -1,11 +1,8 @@
 import React, {
-  useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import {
-  Keyboard,
   Modal,
   Pressable,
   RefreshControl,
@@ -34,6 +31,7 @@ import { Post, ReactionType } from '../types';
 import {
   buildCalendarDays,
   formatRangeSummary,
+  matchesDateRange,
   periodLabels,
   PeriodType,
   PresetPeriod,
@@ -41,6 +39,7 @@ import {
 } from '../features/personal-feed/model/dateRange';
 import {PersonalFeedDateGroup} from '../features/personal-feed/model/types';
 import {usePersonalFeed} from '../features/personal-feed/hooks/usePersonalFeed';
+import {useFriendFeedDateRange} from '../features/friend-feed/hooks/useFriendFeedDateRange';
 
 export function FeedView({
   calendarOpen = false,
@@ -64,6 +63,9 @@ export function FeedView({
   const [friendTab, setFriendTab] = useState<'feed' | 'questions'>('feed');
   const [questionOpen, setQuestionOpen] = useState(false);
   const isPersonal = currentTheme === 'personal';
+  const friendDateRange = useFriendFeedDateRange({
+    calendarOpen: !isPersonal && calendarOpen,
+  });
   const {
     deletingPost,
     draftEnd,
@@ -105,9 +107,21 @@ export function FeedView({
   const visiblePosts = useMemo(
     () =>
       posts.filter(
-        post => post.groupId === selectedGroup?.id && post.type !== 'personal',
+        post =>
+          post.groupId === selectedGroup?.id &&
+          post.type !== 'personal' &&
+          matchesDateRange(
+            post.recordDate ?? post.createdAt,
+            friendDateRange.rangeStart,
+            friendDateRange.rangeEnd,
+          ),
       ),
-    [posts, selectedGroup?.id],
+    [
+      friendDateRange.rangeEnd,
+      friendDateRange.rangeStart,
+      posts,
+      selectedGroup?.id,
+    ],
   );
   const visibleQuestions = questions.filter(
     question => question.groupId === selectedGroup?.id,
@@ -223,6 +237,7 @@ export function FeedView({
         </Modal>
         {calendarOpen ? (
           <CalendarOverlay
+            accentColor={colors.personal.accent}
             period={draftPeriod}
             rangeStart={draftStart}
             rangeEnd={draftEnd}
@@ -265,9 +280,6 @@ export function FeedView({
           >
             공유 피드
           </Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countText}>{visiblePosts.length + 3}</Text>
-          </View>
         </Pressable>
         <Pressable
           onPress={() => setFriendTab('questions')}
@@ -291,7 +303,7 @@ export function FeedView({
       </View>
 
       <ScrollView
-        style={styles.scroll}
+        style={[styles.scroll, styles.friendScroll]}
         contentContainerStyle={styles.friendContent}
         showsVerticalScrollIndicator={false}
       >
@@ -309,7 +321,7 @@ export function FeedView({
             onPress={() => setQuestionOpen(true)}
             style={styles.questionButton}
           >
-            <HelpCircle size={13} color={colors.white} />
+            <HelpCircle size={15} color={colors.white} />
             <Text style={styles.questionButtonText}>질문하기</Text>
           </Pressable>
         </View>
@@ -346,6 +358,27 @@ export function FeedView({
         visible={questionOpen}
         onClose={() => setQuestionOpen(false)}
       />
+      {calendarOpen ? (
+        <CalendarOverlay
+          accentColor={colors.friends.accent}
+          period={friendDateRange.draftPeriod}
+          rangeStart={friendDateRange.draftStart}
+          rangeEnd={friendDateRange.draftEnd}
+          year={friendDateRange.draftYear}
+          month={friendDateRange.draftMonth}
+          onPeriodChange={friendDateRange.selectPreset}
+          onDayChange={friendDateRange.selectRangeDay}
+          onMonthChange={(year, month) => {
+            friendDateRange.setDraftYear(year);
+            friendDateRange.setDraftMonth(month);
+          }}
+          onApply={() => {
+            friendDateRange.applyDateRange();
+            onCalendarOpenChange(false);
+          }}
+          onClose={() => onCalendarOpenChange(false)}
+        />
+      ) : null}
     </>
   );
 }
@@ -493,6 +526,7 @@ function QuestionModal({
 }
 
 function CalendarOverlay({
+  accentColor,
   period,
   rangeStart,
   rangeEnd,
@@ -504,6 +538,7 @@ function CalendarOverlay({
   onApply,
   onClose,
 }: {
+  accentColor: string;
   period: PeriodType;
   rangeStart: string;
   rangeEnd: string | null;
@@ -516,50 +551,16 @@ function CalendarOverlay({
   onClose: () => void;
 }) {
   const calendarDays = buildCalendarDays(year, month);
-  const [isMonthEditing, setIsMonthEditing] = useState(false);
-  const [yearInput, setYearInput] = useState(String(year));
-  const [monthInput, setMonthInput] = useState(String(month));
   const [openSelector, setOpenSelector] = useState<'year' | 'month' | null>(
     null,
   );
-  const yearInputRef = useRef<TextInput>(null);
   const selectableYears = Array.from({ length: 11 }, (_, index) =>
     Math.max(1, year - 5 + index),
   );
 
-  useEffect(() => {
-    setYearInput(String(year));
-    setMonthInput(String(month));
-  }, [month, year]);
-
   const moveMonth = (offset: number) => {
     const nextDate = new Date(year, month - 1 + offset, 1);
     onMonthChange(nextDate.getFullYear(), nextDate.getMonth() + 1);
-  };
-
-  const applyYearInput = () => {
-    const nextYear = Number(yearInput);
-    if (/^\d{4}$/.test(yearInput) && nextYear >= 1 && nextYear <= 9999) {
-      onMonthChange(nextYear, month);
-      return;
-    }
-    setYearInput(String(year));
-  };
-
-  const applyMonthInput = () => {
-    const nextMonth = Number(monthInput);
-    if (/^\d{1,2}$/.test(monthInput) && nextMonth >= 1 && nextMonth <= 12) {
-      onMonthChange(year, nextMonth);
-      return;
-    }
-    setMonthInput(String(month));
-  };
-
-  const beginMonthEditing = () => {
-    setYearInput(String(year));
-    setMonthInput(String(month));
-    setIsMonthEditing(true);
-    requestAnimationFrame(() => yearInputRef.current?.focus());
   };
 
   const selectFromList = (value: number) => {
@@ -572,6 +573,47 @@ function CalendarOverlay({
     setOpenSelector(null);
   };
 
+  const renderSelectorPanel = (selector: 'year' | 'month') => (
+    <View
+      testID={`조회 ${selector === 'year' ? '연도' : '월'} 선택 목록`}
+      style={styles.selectorPanel}
+    >
+      <ScrollView
+        nestedScrollEnabled
+        showsVerticalScrollIndicator
+        contentContainerStyle={styles.selectorOptions}
+      >
+        {(selector === 'year'
+          ? selectableYears
+          : Array.from({length: 12}, (_, index) => index + 1)
+        ).map(value => (
+          <Pressable
+            key={value}
+            accessibilityRole="button"
+            accessibilityLabel={`${value}${selector === 'year' ? '년' : '월'} 선택`}
+            onPress={() => selectFromList(value)}
+            style={[
+              styles.selectorOption,
+              value === (selector === 'year' ? year : month) &&
+                styles.selectorOptionSelected,
+            ]}
+          >
+            <Text
+              style={[
+                styles.selectorOptionText,
+                value === (selector === 'year' ? year : month) &&
+                  styles.selectorOptionTextSelected,
+              ]}
+            >
+              {value}
+              {selector === 'year' ? '년' : '월'}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+
   return (
     <View style={styles.calendarOverlay}>
       <Pressable
@@ -581,7 +623,7 @@ function CalendarOverlay({
       />
       <View style={styles.calendarCard}>
         <View style={styles.calendarTitleRow}>
-          <CalendarDays size={15} color={colors.personal.accent} />
+          <CalendarDays size={15} color={accentColor} />
           <Text style={styles.calendarTitle}>조회 기간 선택</Text>
           <Pressable
             accessibilityRole="button"
@@ -624,72 +666,40 @@ function CalendarOverlay({
           >
             <ChevronLeft size={13} color={colors.muted} />
           </Pressable>
-          {isMonthEditing ? (
-            <View style={styles.monthEditor}>
-              <TextInput
-                ref={yearInputRef}
-                accessibilityLabel="조회 연도 입력"
-                value={yearInput}
-                onChangeText={setYearInput}
-                onBlur={applyYearInput}
-                keyboardType="number-pad"
-                maxLength={4}
-                selectTextOnFocus
-                style={styles.yearInput}
-              />
+          <View style={styles.monthSelectors}>
+            <View style={styles.monthSelectorWrapper}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="조회 연도 선택 목록 열기"
-                onPress={() => {
-                  Keyboard.dismiss();
+                onPress={() =>
                   setOpenSelector(current =>
                     current === 'year' ? null : 'year',
-                  );
-                }}
-                hitSlop={5}
-                style={styles.selectorButton}
+                  )
+                }
+                style={styles.monthSelectBox}
               >
-                <ChevronDown size={10} color={colors.muted} />
+                <Text style={styles.monthSelectText}>{year}년</Text>
+                <ChevronDown size={12} color={colors.muted} />
               </Pressable>
-              <Text style={styles.monthUnit}>년</Text>
-              <TextInput
-                accessibilityLabel="조회 월 입력"
-                value={monthInput}
-                onChangeText={setMonthInput}
-                onBlur={applyMonthInput}
-                keyboardType="number-pad"
-                maxLength={2}
-                selectTextOnFocus
-                style={styles.monthInput}
-              />
+              {openSelector === 'year' ? renderSelectorPanel('year') : null}
+            </View>
+            <View style={styles.monthSelectorWrapper}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="조회 월 선택 목록 열기"
-                onPress={() => {
-                  Keyboard.dismiss();
+                onPress={() =>
                   setOpenSelector(current =>
                     current === 'month' ? null : 'month',
-                  );
-                }}
-                hitSlop={5}
-                style={styles.selectorButton}
+                  )
+                }
+                style={styles.monthSelectBox}
               >
-                <ChevronDown size={10} color={colors.muted} />
+                <Text style={styles.monthSelectText}>{month}월</Text>
+                <ChevronDown size={12} color={colors.muted} />
               </Pressable>
-              <Text style={styles.monthUnit}>월</Text>
+              {openSelector === 'month' ? renderSelectorPanel('month') : null}
             </View>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="연월 수정"
-              onPress={beginMonthEditing}
-              hitSlop={8}
-            >
-              <Text style={styles.monthText}>
-                {year}년 {month}월
-              </Text>
-            </Pressable>
-          )}
+          </View>
           <Pressable
             accessibilityLabel="다음 달"
             onPress={() => moveMonth(1)}
@@ -698,53 +708,6 @@ function CalendarOverlay({
             <ChevronRight size={13} color={colors.muted} />
           </Pressable>
         </View>
-        {openSelector ? (
-          <View
-            testID={`조회 ${openSelector === 'year' ? '연도' : '월'} 선택 목록`}
-            style={[
-              styles.selectorPanel,
-              openSelector === 'year'
-                ? styles.yearSelectorPanel
-                : styles.monthSelectorPanel,
-            ]}
-          >
-            <ScrollView
-              nestedScrollEnabled
-              showsVerticalScrollIndicator
-              contentContainerStyle={styles.selectorOptions}
-            >
-              {(openSelector === 'year'
-                ? selectableYears
-                : Array.from({ length: 12 }, (_, index) => index + 1)
-              ).map(value => (
-                <Pressable
-                  key={value}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${value}${
-                    openSelector === 'year' ? '년' : '월'
-                  } 선택`}
-                  onPress={() => selectFromList(value)}
-                  style={[
-                    styles.selectorOption,
-                    value === (openSelector === 'year' ? year : month) &&
-                      styles.selectorOptionSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.selectorOptionText,
-                      value === (openSelector === 'year' ? year : month) &&
-                        styles.selectorOptionTextSelected,
-                    ]}
-                  >
-                    {value}
-                    {openSelector === 'year' ? '년' : '월'}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        ) : null}
         <View style={styles.weekRow}>
           {['일', '월', '화', '수', '목', '금', '토'].map((day, index) => (
             <Text
@@ -928,6 +891,7 @@ function PersonalFeedDateSection({
           onReaction={onReaction}
           isRepresentative={representativePostId === post.id}
           onRepresentativeSelect={() => onRepresentativeSelect(post)}
+          onRepresentativeClear={() => onRepresentativeClear(post.id)}
           onEdit={() => onEdit(post)}
           onDelete={() => onDelete(post)}
           menuOpen={openPostMenuId === post.id}
@@ -1069,9 +1033,10 @@ const styles = StyleSheet.create({
   deleteCancelText: { fontSize: 14, fontWeight: '800', color: colors.muted },
   personalRoot: { flex: 1 },
   scroll: { flex: 1 },
+  friendScroll: {backgroundColor: colors.friends.background},
   personalContent: { paddingTop: 14, paddingBottom: 28 },
   personalContentRefreshing: { paddingTop: 56 },
-  friendContent: { paddingTop: 12, paddingBottom: 24 },
+  friendContent: {paddingTop: 16, paddingBottom: 28},
   dateStrip: {
     minHeight: 54,
     marginHorizontal: 10,
@@ -1129,10 +1094,10 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   friendTabs: {
-    height: 43,
+    height: 52,
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: '#DCEBDA',
+    borderBottomColor: colors.friends.border,
   },
   friendTab: {
     flex: 1,
@@ -1140,141 +1105,142 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderBottomWidth: 1.5,
+    borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
   friendTabSelected: { borderBottomColor: colors.friends.accent },
-  friendTabText: { fontSize: 12, fontWeight: '800', color: '#9EA5A1' },
+  friendTabText: {fontSize: 14, fontWeight: '800', color: '#9EA5A1'},
   friendTabTextSelected: { color: colors.friends.accent },
   countBadge: {
-    minWidth: 18,
-    height: 14,
-    paddingHorizontal: 4,
-    borderRadius: 7,
+    minWidth: 22,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.friends.soft,
   },
-  countText: { fontSize: 9, fontWeight: '800', color: colors.friends.accent },
+  countText: {fontSize: 10, fontWeight: '800', color: colors.friends.accent},
   questionBanner: {
-    minHeight: 64,
-    marginHorizontal: 14,
-    marginBottom: 11,
-    paddingHorizontal: 12,
+    minHeight: 88,
+    marginHorizontal: 10,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#D8E9D4',
-    borderRadius: 12,
-    backgroundColor: '#F8FCF6',
+    borderColor: colors.friends.border,
+    borderRadius: 16,
+    backgroundColor: colors.friends.soft,
   },
   bannerCopy: { flex: 1 },
-  bannerGroup: { fontSize: 9, color: '#97A69F' },
+  bannerGroup: {fontSize: 11, fontWeight: '700', color: colors.friends.accent},
   bannerTitle: {
-    marginTop: 4,
-    fontSize: 11,
+    marginTop: 6,
+    fontSize: 15,
     fontWeight: '900',
     color: colors.ink,
   },
   questionButton: {
-    height: 34,
-    paddingHorizontal: 12,
+    height: 40,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    borderRadius: 8,
+    gap: 5,
+    borderRadius: 10,
     backgroundColor: colors.friends.accent,
   },
-  questionButtonText: { fontSize: 10, fontWeight: '900', color: colors.white },
+  questionButtonText: {fontSize: 12, fontWeight: '900', color: colors.white},
   questionCard: {
-    marginHorizontal: 14,
-    marginBottom: 12,
-    padding: 14,
-    borderRadius: 15,
+    marginHorizontal: 10,
+    marginBottom: 16,
+    padding: 18,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: '#E4EFE1',
+    borderColor: colors.friends.border,
     backgroundColor: colors.white,
   },
   questionHeader: { flexDirection: 'row', alignItems: 'center' },
   questionAvatar: {
-    width: 31,
-    height: 31,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: colors.friends.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   questionAvatarText: {
-    fontSize: 11,
+    fontSize: 14,
     fontWeight: '900',
     color: colors.friends.accent,
   },
-  questionAuthorBlock: { marginLeft: 7 },
+  questionAuthorBlock: {marginLeft: 9},
   questionAuthorRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  questionAuthor: { fontSize: 11, fontWeight: '900', color: colors.ink },
+  questionAuthor: {fontSize: 14, fontWeight: '900', color: colors.ink},
   qaBadge: {
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 6,
     backgroundColor: '#FFE9EE',
   },
-  qaText: { fontSize: 8, fontWeight: '900', color: '#E36C83' },
-  questionDate: { fontSize: 8, color: colors.muted, marginTop: 2 },
+  qaText: {fontSize: 9, fontWeight: '900', color: '#E36C83'},
+  questionDate: {fontSize: 10, color: colors.muted, marginTop: 3},
   questionBody: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#FCFEFB',
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#FFF7F8',
     borderWidth: 1,
-    borderColor: '#E5F0E2',
+    borderColor: '#FDE8EB',
   },
-  questionText: { fontSize: 11, lineHeight: 15, color: colors.ink },
-  questionMeta: { marginTop: 7, fontSize: 8, color: '#A4A6A2' },
+  questionText: {fontSize: 14, lineHeight: 20, color: colors.ink},
+  questionMeta: {marginTop: 8, fontSize: 10, color: '#A4A6A2'},
   answerLabel: {
-    marginTop: 10,
-    fontSize: 9,
+    marginTop: 12,
+    fontSize: 11,
     fontWeight: '800',
     color: colors.muted,
   },
   answerPreview: {
-    marginTop: 8,
-    padding: 11,
+    marginTop: 9,
+    padding: 12,
     flexDirection: 'row',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E4EFE1',
-    backgroundColor: colors.white,
+    borderColor: '#F0F0EB',
+    backgroundColor: '#FAFAF9',
   },
   answerAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#197A8B',
   },
-  answerAvatarText: { fontSize: 10, color: colors.white, fontWeight: '900' },
-  answerCopy: { flex: 1, marginLeft: 7 },
-  answerAuthor: { fontSize: 9, fontWeight: '900', color: colors.ink },
-  answerText: { marginTop: 3, fontSize: 9, lineHeight: 12, color: '#646A66' },
+  answerAvatarText: {fontSize: 11, color: colors.white, fontWeight: '900'},
+  answerCopy: {flex: 1, marginLeft: 8},
+  answerAuthor: {fontSize: 11, fontWeight: '900', color: colors.ink},
+  answerText: {marginTop: 4, fontSize: 11, lineHeight: 15, color: '#646A66'},
   answerInputRow: {
-    height: 36,
-    marginTop: 10,
+    height: 42,
+    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#E8ECE8',
-    borderRadius: 9,
+    borderRadius: 10,
   },
   answerInput: {
     flex: 1,
     paddingHorizontal: 10,
-    fontSize: 10,
+    fontSize: 12,
     color: colors.ink,
   },
   sendButton: {
-    width: 38,
-    height: 36,
+    width: 42,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1418,37 +1384,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  monthText: { fontSize: 11, fontWeight: '900', color: colors.ink },
-  monthEditor: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  yearInput: {
-    width: 28,
-    padding: 0,
-    fontSize: 11,
-    fontWeight: '900',
-    color: colors.ink,
-    textAlign: 'center',
-  },
-  monthInput: {
-    width: 16,
-    padding: 0,
-    fontSize: 11,
-    fontWeight: '900',
-    color: colors.ink,
-    textAlign: 'center',
-  },
-  selectorButton: {
-    width: 10,
-    height: 20,
+  monthSelectors: {flexDirection: 'row', alignItems: 'center', gap: 2},
+  monthSelectorWrapper: {position: 'relative', zIndex: 10},
+  monthSelectBox: {
+    height: 26,
+    paddingHorizontal: 7,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 2,
+    borderRadius: 6,
   },
-  monthUnit: { fontSize: 11, fontWeight: '900', color: colors.ink },
+  monthSelectText: {fontSize: 11, fontWeight: '900', color: colors.ink},
   selectorPanel: {
     position: 'absolute',
-    top: 116,
+    top: 28,
+    left: 0,
     zIndex: 10,
     elevation: 10,
-    width: 52,
+    width: '100%',
     maxHeight: 112,
     paddingVertical: 2,
     borderWidth: 1,
@@ -1460,12 +1413,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 5,
   },
-  yearSelectorPanel: { left: '31%' },
-  monthSelectorPanel: { left: '52%' },
   selectorOptions: { paddingVertical: 1 },
   selectorOption: {
     height: 21,
-    paddingHorizontal: 5,
+    paddingHorizontal: 7,
     alignItems: 'flex-start',
     justifyContent: 'center',
   },

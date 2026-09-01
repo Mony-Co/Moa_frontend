@@ -6,8 +6,8 @@ import {AppTab, ThemeMode} from '../../../types';
 export function useMainScreen() {
   const app = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [groupPickerOpen, setGroupPickerOpen] = useState(false);
   const [profileEditing, setProfileEditing] = useState(false);
+  const [friendCalendarOpen, setFriendCalendarOpen] = useState(false);
   const [personalCalendarOpen, setPersonalCalendarOpen] = useState(false);
   const [nickname, setNickname] = useState(app.user?.nickname ?? '은정');
   const isPersonal = app.currentTheme === 'personal';
@@ -26,15 +26,15 @@ export function useMainScreen() {
 
   return {
     ...app,
-    groupPickerOpen,
+    friendCalendarOpen,
     isPersonal,
     menuOpen,
     nickname,
     personalCalendarOpen,
     profileEditing,
-    setGroupPickerOpen,
     setMenuOpen,
     setNickname,
+    setFriendCalendarOpen,
     setPersonalCalendarOpen,
     setProfileEditing,
     switchTheme,

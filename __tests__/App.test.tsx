@@ -118,11 +118,17 @@ describe('App', () => {
     await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
 
+    expect(view.getByText('모아 메이트 🍃')).toBeOnTheScreen();
+    expect(view.queryByLabelText('친구 그룹 선택')).toBeNull();
     expect(await view.findByText('공유 피드')).toBeOnTheScreen();
     expect(view.getByText('질문 답변')).toBeOnTheScreen();
     expect(
       view.getByText('친구들의 오늘 마음이 궁금한가요? 🤔'),
     ).toBeOnTheScreen();
+
+    await fireEvent.press(view.getByLabelText('달력 보기'));
+    expect(await view.findByText('조회 기간 선택')).toBeOnTheScreen();
+    await fireEvent.press(view.getByLabelText('조회 기간 선택 닫기'));
 
     await fireEvent.press(view.getByText('질문하기'));
     expect(
