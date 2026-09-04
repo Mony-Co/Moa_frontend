@@ -3,15 +3,11 @@ import React, {
   PropsWithChildren,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
-import {
-  CURRENT_USER,
-  INITIAL_GROUPS,
-  INITIAL_POSTS,
-  INITIAL_QUESTIONS,
-} from '../data/mockData';
+import {CURRENT_USER} from '../data/mockData';
 import {
   AppTab,
   EmotionType,
@@ -22,6 +18,16 @@ import {
   ThemeMode,
   User,
 } from '../types';
+import {
+  isTabAvailable,
+  resolveThemeEntryTab,
+} from '../features/app-shell/model/tabAvailability';
+import {
+  createFriendGroup,
+  fetchFriendGroups,
+} from '../features/groups/api/groupApi';
+
+type FriendGroupsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 interface NewPostInput {
   emotion: EmotionType;
@@ -40,6 +46,8 @@ interface AppContextValue {
   hasSelectedInitialTheme: boolean;
   activeTab: AppTab;
   groups: Group[];
+  friendGroupsStatus: FriendGroupsStatus;
+  friendGroupsError: string | null;
   selectedGroup: Group | null;
   posts: Post[];
   questions: Question[];
@@ -50,6 +58,7 @@ interface AppContextValue {
   changeTheme: (theme: ThemeMode) => void;
   setActiveTab: (tab: AppTab) => void;
   selectGroup: (groupId: string) => void;
+  refreshFriendGroups: () => Promise<void>;
   addPost: (input: NewPostInput) => void;
   editingPersonalPost: Post | null;
   beginPersonalPostEdit: (post: Post) => void;
@@ -58,7 +67,7 @@ interface AppContextValue {
   clearRepresentativeEmotion: (recordDate: string) => void;
   syncRepresentativeEmotions: (posts: Post[]) => void;
   toggleReaction: (postId: string, reaction: ReactionType) => void;
-  createGroup: (name: string) => void;
+  createGroup: (name: string) => Promise<void>;
   joinGroup: (inviteCode: string) => string;
 }
 
@@ -69,12 +78,15 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [currentTheme, setCurrentTheme] = useState<ThemeMode>('personal');
   const [hasSelectedInitialTheme, setHasSelectedInitialTheme] = useState(false);
   const [activeTab, setActiveTabState] = useState<AppTab>('feed');
-  const [groups, setGroups] = useState<Group[]>(INITIAL_GROUPS);
-  const [selectedGroupId, setSelectedGroupId] = useState(
-    INITIAL_GROUPS[0]?.id ?? '',
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [friendGroupsStatus, setFriendGroupsStatus] =
+    useState<FriendGroupsStatus>('idle');
+  const [friendGroupsError, setFriendGroupsError] = useState<string | null>(
+    null,
   );
-  const [posts, setPosts] = useState<Post[]>(INITIAL_POSTS);
-  const [questions] = useState<Question[]>(INITIAL_QUESTIONS);
+  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [questions] = useState<Question[]>([]);
   const [representativeEmotions, setRepresentativeEmotions] = useState<
     Record<string, RepresentativeEmotion>
   >({});
@@ -84,6 +96,54 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const selectedGroup =
     groups.find(group => group.id === selectedGroupId) ?? null;
+  const hasFriendGroup = selectedGroup !== null;
+  const hasResolvedFriendGroups =
+    friendGroupsStatus === 'ready' || friendGroupsStatus === 'error';
+
+  const refreshFriendGroups = useCallback(async () => {
+    setFriendGroupsStatus('loading');
+    setFriendGroupsError(null);
+    try {
+      const nextGroups = await fetchFriendGroups();
+      setGroups(nextGroups);
+      setSelectedGroupId(currentGroupId =>
+        nextGroups.some(group => group.id === currentGroupId)
+          ? currentGroupId
+          : nextGroups[0]?.id ?? '',
+      );
+      setFriendGroupsStatus('ready');
+    } catch (requestError) {
+      setGroups([]);
+      setSelectedGroupId('');
+      setFriendGroupsStatus('error');
+      setFriendGroupsError(
+        requestError instanceof Error
+          ? requestError.message
+          : '그룹 목록을 불러오지 못했어요.',
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setGroups([]);
+      setSelectedGroupId('');
+      setFriendGroupsStatus('idle');
+      setFriendGroupsError(null);
+      return;
+    }
+    refreshFriendGroups();
+  }, [refreshFriendGroups, user]);
+
+  useEffect(() => {
+    if (
+      currentTheme === 'friends' &&
+      friendGroupsStatus === 'ready' &&
+      !hasFriendGroup
+    ) {
+      setActiveTabState('group');
+    }
+  }, [currentTheme, friendGroupsStatus, hasFriendGroup]);
 
   const loginForDevelopment = useCallback(() => {
     // 실제 서비스에서는 Kakao SDK 인가 코드를 서버로 전달한다.
@@ -98,25 +158,38 @@ export function AppProvider({ children }: PropsWithChildren) {
     setActiveTabState('feed');
   }, []);
 
-  const selectInitialTheme = useCallback((theme: ThemeMode) => {
-    setCurrentTheme(theme);
-    setHasSelectedInitialTheme(true);
-    setEditingPersonalPost(null);
-    setActiveTabState('feed');
-  }, []);
+  const selectInitialTheme = useCallback(
+    (theme: ThemeMode) => {
+      setCurrentTheme(theme);
+      setHasSelectedInitialTheme(true);
+      setEditingPersonalPost(null);
+      setActiveTabState(
+        resolveThemeEntryTab(
+          theme,
+          hasResolvedFriendGroups ? hasFriendGroup : true,
+        ),
+      );
+    },
+    [hasFriendGroup, hasResolvedFriendGroups],
+  );
 
-  const changeTheme = useCallback((theme: ThemeMode) => {
-    setCurrentTheme(theme);
-    setEditingPersonalPost(null);
-    setActiveTabState('feed');
-  }, []);
+  const changeTheme = useCallback(
+    (theme: ThemeMode) => {
+      setCurrentTheme(theme);
+      setEditingPersonalPost(null);
+      setActiveTabState(
+        resolveThemeEntryTab(
+          theme,
+          hasResolvedFriendGroups ? hasFriendGroup : true,
+        ),
+      );
+    },
+    [hasFriendGroup, hasResolvedFriendGroups],
+  );
 
   const setActiveTab = useCallback(
     (tab: AppTab) => {
-      if (
-        (currentTheme === 'personal' && tab === 'group') ||
-        (currentTheme === 'friends' && tab === 'stats')
-      ) {
+      if (!isTabAvailable(currentTheme, hasFriendGroup, tab)) {
         return;
       }
       if (tab !== 'write') {
@@ -124,7 +197,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       }
       setActiveTabState(tab);
     },
-    [currentTheme],
+    [currentTheme, hasFriendGroup],
   );
 
   const selectGroup = useCallback((groupId: string) => {
@@ -134,7 +207,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const addPost = useCallback(
     ({ emotion, content, tags }: NewPostInput) => {
-      if (!user) {
+      if (!user || (currentTheme === 'friends' && !selectedGroup)) {
         return;
       }
       const isPersonal = currentTheme === 'personal';
@@ -156,7 +229,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       setPosts(current => [nextPost, ...current]);
       setActiveTabState('feed');
     },
-    [currentTheme, selectedGroupId, user],
+    [currentTheme, selectedGroup, selectedGroupId, user],
   );
 
   const beginPersonalPostEdit = useCallback((post: Post) => {
@@ -240,18 +313,15 @@ export function AppProvider({ children }: PropsWithChildren) {
   );
 
   const createGroup = useCallback(
-    (name: string) => {
-      if (!user || !name.trim()) {
-        return;
+    async (name: string) => {
+      if (!user) {
+        throw new Error('로그인이 필요합니다.');
       }
-      const group: Group = {
-        id: `group_${Date.now()}`,
-        name: name.trim(),
-        inviteCode: `MOA${Math.floor(100 + Math.random() * 900)}`,
-        members: [user],
-      };
-      setGroups(current => [group, ...current]);
+      const group = await createFriendGroup(name.trim());
+      setGroups(current => [group, ...current.filter(item => item.id !== group.id)]);
       setSelectedGroupId(group.id);
+      setFriendGroupsStatus('ready');
+      setFriendGroupsError(null);
     },
     [user],
   );
@@ -293,6 +363,8 @@ export function AppProvider({ children }: PropsWithChildren) {
       hasSelectedInitialTheme,
       activeTab,
       groups,
+      friendGroupsStatus,
+      friendGroupsError,
       selectedGroup,
       posts,
       questions,
@@ -303,6 +375,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       changeTheme,
       setActiveTab,
       selectGroup,
+      refreshFriendGroups,
       addPost,
       editingPersonalPost,
       beginPersonalPostEdit,
@@ -320,6 +393,8 @@ export function AppProvider({ children }: PropsWithChildren) {
       hasSelectedInitialTheme,
       activeTab,
       groups,
+      friendGroupsStatus,
+      friendGroupsError,
       selectedGroup,
       posts,
       questions,
@@ -330,6 +405,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       changeTheme,
       setActiveTab,
       selectGroup,
+      refreshFriendGroups,
       addPost,
       editingPersonalPost,
       beginPersonalPostEdit,

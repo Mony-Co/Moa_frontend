@@ -82,12 +82,11 @@ export function MainScreen() {
           </Text>
         </View>
 
-        {activeTab !== 'stats' ? (
+        {activeTab === 'feed' ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="달력 보기"
             onPress={() => {
-              setActiveTab('feed');
               if (isPersonal) {
                 setPersonalCalendarOpen(true);
               } else {
@@ -123,16 +122,19 @@ export function MainScreen() {
           const Icon = tab.icon;
           const selected = activeTab === tab.id;
           const isWrite = tab.id === 'write';
+          const isWriteDisabled = isWrite && !isPersonal && !selectedGroup;
           return (
             <Pressable
               key={tab.id}
+              disabled={isWriteDisabled}
               onPress={() => setActiveTab(tab.id)}
               accessibilityRole="tab"
-              accessibilityState={{selected}}
-              style={styles.tab}>
+              accessibilityState={{selected, disabled: isWriteDisabled}}
+              style={[styles.tab, isWriteDisabled && styles.tabDisabled]}>
               <View
                 style={[
                   isWrite && styles.writeIcon,
+                  isWrite && isWriteDisabled && styles.writeIconDisabled,
                   isWrite &&
                     selected && {backgroundColor: palette.accent},
                 ]}>
@@ -140,7 +142,9 @@ export function MainScreen() {
                   size={isWrite ? 20 : 18}
                   strokeWidth={isWrite ? 1.7 : 1.6}
                   color={
-                    selected
+                    isWriteDisabled
+                      ? '#D6D9D5'
+                      : selected
                       ? isWrite
                         ? colors.white
                         : palette.accent
@@ -151,6 +155,7 @@ export function MainScreen() {
               <Text
                 style={[
                   styles.tabLabel,
+                  isWriteDisabled && styles.tabLabelDisabled,
                   selected && {color: palette.accent},
                 ]}>
                 {tab.label}
@@ -381,6 +386,7 @@ const styles = StyleSheet.create({
     paddingBottom: 3,
   },
   tab: {flex: 1, alignItems: 'center', justifyContent: 'center'},
+  tabDisabled: {opacity: 0.55},
   writeIcon: {
     width: 42,
     height: 42,
@@ -395,7 +401,9 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     elevation: 2,
   },
+  writeIconDisabled: {backgroundColor: '#F0F1EF', elevation: 0},
   tabLabel: {marginTop: 4, fontSize: 10, fontWeight: '700', color: '#C2C5C1'},
+  tabLabelDisabled: {color: '#BFC3BF'},
   tabDot: {width: 4, height: 4, borderRadius: 2, marginTop: 4},
   backdrop: {flex: 1, backgroundColor: 'rgba(20,25,22,0.35)'},
   drawer: {

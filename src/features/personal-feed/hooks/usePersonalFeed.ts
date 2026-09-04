@@ -172,12 +172,12 @@ export function usePersonalFeed({
     if (!calendarOpen) {
       return;
     }
-    const startDate = parseDateKey(rangeStart);
+    const displayDate = parseDateKey(rangeEnd);
     setDraftPeriod(period);
     setDraftStart(rangeStart);
     setDraftEnd(rangeEnd);
-    setDraftYear(startDate.year);
-    setDraftMonth(startDate.month);
+    setDraftYear(displayDate.year);
+    setDraftMonth(displayDate.month);
   }, [calendarOpen, period, rangeEnd, rangeStart]);
 
   const selectPreset = (nextPeriod: PresetPeriod) => {

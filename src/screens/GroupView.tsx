@@ -23,13 +23,18 @@ import {colors} from '../theme';
 
 export function GroupView() {
   const {
+    createError,
     createOpen,
+    friendGroupsError,
+    friendGroupsStatus,
     groupName,
     groups,
     handleCreate,
     handleJoin,
     inviteCode,
+    isCreating,
     message,
+    refreshFriendGroups,
     selectedGroup,
     selectGroup,
     setCreateOpen,
@@ -42,6 +47,102 @@ export function GroupView() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleRow}>
+            <UsersRound size={14} color={colors.friends.accent} />
+            <Text style={styles.sectionTitle}>
+              내가 소속된 그룹 ({groups.length})
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="새 그룹 만들기"
+            onPress={() => setCreateOpen(true)}
+            style={styles.createButton}>
+            <Plus size={11} color={colors.friends.accent} />
+            <Text style={styles.createButtonText}>새 그룹 만들기</Text>
+          </Pressable>
+        </View>
+
+        {friendGroupsStatus === 'loading' ? (
+          <Text style={styles.loadMessage}>그룹을 불러오는 중이에요.</Text>
+        ) : friendGroupsStatus === 'error' ? (
+          <View style={styles.loadError}>
+            <Text style={styles.loadErrorText}>
+              {friendGroupsError ?? '그룹 목록을 불러오지 못했어요.'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="그룹 목록 다시 불러오기"
+              onPress={() => {
+                refreshFriendGroups();
+              }}
+              style={styles.retryButton}>
+              <Text style={styles.retryButtonText}>다시 시도</Text>
+            </Pressable>
+          </View>
+        ) : groups.length === 0 ? (
+          <View testID="empty-group-card" style={styles.emptyGroupCard}>
+            <UsersRound size={34} color={colors.ink} strokeWidth={2.4} />
+            <Text style={styles.emptyGroupTitle}>
+              소속된 그룹이 전혀 없습니다
+            </Text>
+            <Text style={styles.emptyGroupDescription}>
+              새로운 그룹을 생성하거나 초대 코드를 입력해 친구와 연결되어 보세요.
+            </Text>
+          </View>
+        ) : (
+          groups.map(group => {
+            const selected = group.id === selectedGroup?.id;
+            return (
+              <Pressable
+                key={group.id}
+                onPress={() => selectGroup(group.id)}
+                style={[
+                  styles.groupCard,
+                  selected && styles.groupCardSelected,
+                ]}>
+                <View style={styles.groupTop}>
+                  <Text style={styles.groupName}>{group.name}</Text>
+                  <View style={styles.memberCount}>
+                    <Text style={styles.memberCountText}>
+                      {group.members.length}/5명
+                    </Text>
+                  </View>
+                  {selected ? (
+                    <Check size={12} color={colors.friends.accent} />
+                  ) : null}
+                </View>
+                <View style={styles.codeRow}>
+                  <Text style={styles.codeLabel}>초대코드</Text>
+                  <Text style={styles.code}>{group.inviteCode}</Text>
+                  <Copy size={11} color={colors.muted} />
+                </View>
+                <View style={styles.groupBottom}>
+                  <View style={styles.avatarStack}>
+                    {group.members.map((member, index) => (
+                      <View
+                        key={member.id}
+                        style={[
+                          styles.memberAvatar,
+                          index > 0 && styles.memberAvatarOverlap,
+                        ]}>
+                        <Text style={styles.memberAvatarText}>
+                          {member.nickname[0]}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                  <Text numberOfLines={1} style={styles.memberNames}>
+                    {group.members.map(member => member.nickname).join(', ')}
+                  </Text>
+                  <LogOut size={12} color="#B8BBB7" />
+                </View>
+              </Pressable>
+            );
+          })
+        )}
+
         <View style={styles.inviteCard}>
           <View style={styles.cardTitleRow}>
             <UserPlus size={14} color={colors.friends.accent} />
@@ -76,63 +177,6 @@ export function GroupView() {
           </View>
           {message ? <Text style={styles.message}>{message}</Text> : null}
         </View>
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>내가 소속된 그룹 ({groups.length})</Text>
-          <Pressable
-            onPress={() => setCreateOpen(true)}
-            style={styles.createButton}>
-            <Plus size={11} color={colors.friends.accent} />
-            <Text style={styles.createButtonText}>새 그룹 만들기</Text>
-          </Pressable>
-        </View>
-
-        {groups.map(group => {
-          const selected = group.id === selectedGroup?.id;
-          return (
-            <Pressable
-              key={group.id}
-              onPress={() => selectGroup(group.id)}
-              style={[styles.groupCard, selected && styles.groupCardSelected]}>
-              <View style={styles.groupTop}>
-                <Text style={styles.groupName}>{group.name}</Text>
-                <View style={styles.memberCount}>
-                  <Text style={styles.memberCountText}>
-                    {group.members.length}/5명
-                  </Text>
-                </View>
-                {selected ? (
-                  <Check size={12} color={colors.friends.accent} />
-                ) : null}
-              </View>
-              <View style={styles.codeRow}>
-                <Text style={styles.codeLabel}>초대코드</Text>
-                <Text style={styles.code}>{group.inviteCode}</Text>
-                <Copy size={11} color={colors.muted} />
-              </View>
-              <View style={styles.groupBottom}>
-                <View style={styles.avatarStack}>
-                  {group.members.map((member, index) => (
-                    <View
-                      key={member.id}
-                      style={[
-                        styles.memberAvatar,
-                        index > 0 && styles.memberAvatarOverlap,
-                      ]}>
-                      <Text style={styles.memberAvatarText}>
-                        {member.nickname[0]}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-                <Text numberOfLines={1} style={styles.memberNames}>
-                  {group.members.map(member => member.nickname).join(', ')}
-                </Text>
-                <LogOut size={12} color="#B8BBB7" />
-              </View>
-            </Pressable>
-          );
-        })}
       </ScrollView>
 
       <Modal
@@ -163,14 +207,21 @@ export function GroupView() {
               style={styles.groupInput}
             />
             <Pressable
-              onPress={handleCreate}
-              disabled={!groupName.trim()}
+              onPress={() => {
+                handleCreate();
+              }}
+              disabled={!groupName.trim() || isCreating}
               style={[
                 styles.submitCreate,
-                !groupName.trim() && styles.joinDisabled,
+                (!groupName.trim() || isCreating) && styles.joinDisabled,
               ]}>
-              <Text style={styles.submitCreateText}>그룹 만들기</Text>
+              <Text style={styles.submitCreateText}>
+                {isCreating ? '그룹을 만드는 중...' : '그룹 만들기'}
+              </Text>
             </Pressable>
+            {createError ? (
+              <Text style={styles.createError}>{createError}</Text>
+            ) : null}
           </Pressable>
         </Pressable>
       </Modal>
@@ -227,13 +278,45 @@ const styles = StyleSheet.create({
     color: colors.friends.accent,
   },
   sectionHeader: {
-    marginTop: 18,
     marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  sectionTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
   sectionTitle: {fontSize: 11, fontWeight: '900', color: '#626963'},
+  loadMessage: {paddingVertical: 20, textAlign: 'center', fontSize: 11, color: colors.muted},
+  loadError: {paddingVertical: 20, alignItems: 'center'},
+  loadErrorText: {fontSize: 11, color: '#C85757'},
+  retryButton: {
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: colors.friends.soft,
+  },
+  retryButtonText: {fontSize: 10, fontWeight: '800', color: colors.friends.accent},
+  emptyGroupCard: {
+    minHeight: 198,
+    paddingHorizontal: 20,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.white,
+  },
+  emptyGroupTitle: {
+    marginTop: 11,
+    fontSize: 12,
+    fontWeight: '900',
+    color: colors.ink,
+  },
+  emptyGroupDescription: {
+    marginTop: 7,
+    textAlign: 'center',
+    fontSize: 9,
+    lineHeight: 14,
+    color: colors.muted,
+  },
   createButton: {
     height: 30,
     paddingHorizontal: 10,
@@ -348,4 +431,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.friends.accent,
   },
   submitCreateText: {fontSize: 11, fontWeight: '900', color: colors.white},
+  createError: {marginTop: 9, textAlign: 'center', fontSize: 10, color: '#C85757'},
 });

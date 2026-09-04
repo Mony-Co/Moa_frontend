@@ -1,5 +1,5 @@
 import React from 'react';
-import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor, within} from '@testing-library/react-native';
 import { FeedView } from '../src/screens/FeedView';
 import {
   clearRepresentativeEmotion,
@@ -7,6 +7,8 @@ import {
   selectRepresentativeEmotion,
 } from '../src/services/personalFeed';
 import { useApp } from '../src/state/AppContext';
+import {useFriendGroupFeed} from '../src/features/friend-feed/hooks/useFriendGroupFeed';
+import {colors} from '../src/theme';
 import { Post } from '../src/types';
 
 jest.mock('../src/services/personalFeed', () => ({
@@ -19,6 +21,10 @@ jest.mock('../src/state/AppContext', () => ({
   useApp: jest.fn(),
 }));
 
+jest.mock('../src/features/friend-feed/hooks/useFriendGroupFeed', () => ({
+  useFriendGroupFeed: jest.fn(),
+}));
+
 const mockedFetchPersonalFeed = jest.mocked(fetchPersonalFeed);
 const mockedClearRepresentativeEmotion = jest.mocked(
   clearRepresentativeEmotion,
@@ -27,6 +33,7 @@ const mockedSelectRepresentativeEmotion = jest.mocked(
   selectRepresentativeEmotion,
 );
 const mockedUseApp = jest.mocked(useApp);
+const mockedUseFriendGroupFeed = jest.mocked(useFriendGroupFeed);
 
 describe('FeedView', () => {
   beforeEach(() => {
@@ -45,6 +52,12 @@ describe('FeedView', () => {
     } as unknown as ReturnType<typeof useApp>);
     mockedSelectRepresentativeEmotion.mockResolvedValue(undefined);
     mockedClearRepresentativeEmotion.mockResolvedValue(undefined);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      posts: [],
+      status: 'ready',
+      error: null,
+      refresh: jest.fn(),
+    });
   });
 
   afterEach(() => {
@@ -153,6 +166,22 @@ describe('FeedView', () => {
     expect(view.getByText('7월')).toBeOnTheScreen();
   });
 
+  it('개인 피드 달력은 현재 조회 기간의 종료일이 속한 달을 연다', async () => {
+    jest.setSystemTime(new Date('2026-09-04T12:00:00'));
+    mockedFetchPersonalFeed.mockResolvedValue([]);
+
+    const view = await render(
+      <FeedView calendarOpen onCalendarOpenChange={jest.fn()} />,
+    );
+
+    await waitFor(() =>
+      expect(view.getByText('9월')).toBeOnTheScreen(),
+    );
+    expect(
+      view.getByLabelText('9월 4일').props.accessibilityState,
+    ).toMatchObject({selected: true});
+  });
+
   it('조회 기간 선택을 적용하지 않고 X 버튼으로 닫을 수 있다', async () => {
     mockedFetchPersonalFeed.mockResolvedValue([]);
     const onCalendarOpenChange = jest.fn();
@@ -162,6 +191,19 @@ describe('FeedView', () => {
     );
 
     await fireEvent.press(view.getByLabelText('조회 기간 선택 닫기'));
+
+    expect(onCalendarOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('조회 기간 선택 창 바깥을 누르면 닫는다', async () => {
+    mockedFetchPersonalFeed.mockResolvedValue([]);
+    const onCalendarOpenChange = jest.fn();
+
+    const view = await render(
+      <FeedView calendarOpen onCalendarOpenChange={onCalendarOpenChange} />,
+    );
+
+    await fireEvent.press(view.getByTestId('calendar-dismiss'));
 
     expect(onCalendarOpenChange).toHaveBeenCalledWith(false);
   });
@@ -208,6 +250,26 @@ describe('FeedView', () => {
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
 
     await view.findByTestId('personal-date-summary-2026-08-12');
+    expect(
+      within(
+        view.getByTestId('representative-hint-2026-08-12'),
+      ).getByText('대표 감정'),
+    ).toBeOnTheScreen();
+    expect(view.queryByText('오늘의 대표 감정 지정')).toBeNull();
+    expect(
+      view.getByTestId('personal-date-header-2026-08-12'),
+    ).toHaveStyle({borderRadius: 12});
+    expect(
+      view.getByTestId('personal-date-divider-2026-08-12'),
+    ).toHaveStyle({height: 1});
+    expect(
+      view.getByTestId('representative-emotion-list-2026-08-12'),
+    ).toHaveStyle({
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+    });
     await fireEvent.press(
       view.getByTestId('representative-emotion-button-2026-08-12-joy'),
     );
@@ -244,6 +306,11 @@ describe('FeedView', () => {
     expect(
       view.getByTestId('representative-emotion-crown-2026-08-12-joy'),
     ).toHaveTextContent('👑');
+    expect(
+      within(
+        view.getByTestId('representative-emotion-summary-2026-08-12'),
+      ).getByText('기쁨'),
+    ).toBeOnTheScreen();
     expect(
       view.queryByTestId('representative-emotion-crown-2026-08-12-calm'),
     ).toBeNull();
@@ -352,15 +419,15 @@ describe('FeedView', () => {
   });
 
   it('친구 피드에서 선택한 날짜 범위의 그룹 공유 글만 보여준다', async () => {
+    const friendPosts = [
+      createFriendPost('friend-today', '2026-08-13', '오늘의 공유 글'),
+      createFriendPost('friend-week', '2026-08-12', '최근 7일 공유 글'),
+      createFriendPost('friend-old', '2026-08-06', '지난달 공유 글'),
+    ];
     mockedUseApp.mockReturnValue({
       currentTheme: 'friends',
       selectedGroup: {id: 'group_1', name: '모아 메이트 🍃', members: []},
-      posts: [
-        createFriendPost('friend-today', '2026-08-13', '오늘의 공유 글'),
-        createFriendPost('friend-week', '2026-08-12', '최근 7일 공유 글'),
-        createFriendPost('friend-old', '2026-08-06', '지난달 공유 글'),
-        createFriendPost('other-group', '2026-08-13', '다른 그룹 글', 'group_2'),
-      ],
+      posts: [],
       questions: [],
       representativeEmotions: {},
       toggleRepresentativeEmotion: jest.fn(),
@@ -368,6 +435,12 @@ describe('FeedView', () => {
       syncRepresentativeEmotions: jest.fn(),
       toggleReaction: jest.fn(),
     } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      posts: friendPosts,
+      status: 'ready',
+      error: null,
+      refresh: jest.fn(),
+    });
     const onCalendarOpenChange = jest.fn();
 
     const view = await render(
@@ -378,6 +451,12 @@ describe('FeedView', () => {
     expect(view.getByText('최근 7일 공유 글')).toBeOnTheScreen();
     expect(view.queryByText('지난달 공유 글')).toBeNull();
     expect(view.queryByText('다른 그룹 글')).toBeNull();
+    expect(view.getByText('최근 7일').parent).toHaveStyle({
+      backgroundColor: colors.friends.soft,
+    });
+    expect(view.getByLabelText('조회 기간 적용')).toHaveStyle({
+      backgroundColor: colors.friends.accent,
+    });
 
     await fireEvent.press(view.getByText('오늘'));
     await fireEvent.press(view.getByText('적용하기'));
@@ -387,6 +466,54 @@ describe('FeedView', () => {
       expect(view.queryByText('최근 7일 공유 글')).toBeNull();
       expect(onCalendarOpenChange).toHaveBeenCalledWith(false);
     });
+  });
+
+  it('친구 피드 달력은 현재 조회 기간의 종료일이 속한 달을 연다', async () => {
+    jest.setSystemTime(new Date('2026-09-04T12:00:00'));
+    mockedUseApp.mockReturnValue({
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '모아 메이트 🍃', members: []},
+      posts: [],
+      questions: [],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+    const view = await render(
+      <FeedView calendarOpen onCalendarOpenChange={jest.fn()} />,
+    );
+
+    await waitFor(() =>
+      expect(view.getByText('9월')).toBeOnTheScreen(),
+    );
+    expect(
+      view.getByLabelText('9월 4일').props.accessibilityState,
+    ).toMatchObject({selected: true});
+  });
+
+  it('참여 중인 그룹이 없으면 그룹 생성 또는 가입을 안내한다', async () => {
+    mockedUseApp.mockReturnValue({
+      currentTheme: 'friends',
+      selectedGroup: null,
+      posts: [],
+      questions: [],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+
+    expect(
+      view.getByText(
+        '참여 중인 그룹이 없어요. 그룹 탭에서 새로운 그룹을 만들거나 초대코드를 입력해보세요.',
+      ),
+    ).toBeOnTheScreen();
+    expect(view.queryByText('질문하기')).toBeNull();
   });
 });
 

@@ -18,6 +18,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Crown,
   HelpCircle,
   Send,
   Sparkles,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react-native';
 import { PostCard } from '../components/PostCard';
 import { EmotionImage } from '../components/EmotionImage';
+import { EMOTIONS } from '../data/mockData';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme';
 import { Post, ReactionType } from '../types';
@@ -40,6 +42,7 @@ import {
 import {PersonalFeedDateGroup} from '../features/personal-feed/model/types';
 import {usePersonalFeed} from '../features/personal-feed/hooks/usePersonalFeed';
 import {useFriendFeedDateRange} from '../features/friend-feed/hooks/useFriendFeedDateRange';
+import {useFriendGroupFeed} from '../features/friend-feed/hooks/useFriendGroupFeed';
 
 export function FeedView({
   calendarOpen = false,
@@ -51,7 +54,6 @@ export function FeedView({
   const {
     currentTheme,
     selectedGroup,
-    posts,
     questions,
     representativeEmotions,
     toggleRepresentativeEmotion,
@@ -66,6 +68,12 @@ export function FeedView({
   const friendDateRange = useFriendFeedDateRange({
     calendarOpen: !isPersonal && calendarOpen,
   });
+  const {
+    posts: friendPosts,
+    status: friendFeedStatus,
+    error: friendFeedError,
+    refresh: refreshFriendFeed,
+  } = useFriendGroupFeed(isPersonal ? undefined : selectedGroup?.id);
   const {
     deletingPost,
     draftEnd,
@@ -106,9 +114,8 @@ export function FeedView({
   });
   const visiblePosts = useMemo(
     () =>
-      posts.filter(
+      friendPosts.filter(
         post =>
-          post.groupId === selectedGroup?.id &&
           post.type !== 'personal' &&
           matchesDateRange(
             post.recordDate ?? post.createdAt,
@@ -119,8 +126,7 @@ export function FeedView({
     [
       friendDateRange.rangeEnd,
       friendDateRange.rangeStart,
-      posts,
-      selectedGroup?.id,
+      friendPosts,
     ],
   );
   const visibleQuestions = questions.filter(
@@ -238,6 +244,8 @@ export function FeedView({
         {calendarOpen ? (
           <CalendarOverlay
             accentColor={colors.personal.accent}
+            cardTopOffset={67}
+            isFriendTheme={false}
             period={draftPeriod}
             rangeStart={draftStart}
             rangeEnd={draftEnd}
@@ -259,6 +267,14 @@ export function FeedView({
           />
         ) : null}
       </View>
+    );
+  }
+
+  if (!selectedGroup) {
+    return (
+      <EmptyState
+        message="참여 중인 그룹이 없어요. 그룹 탭에서 새로운 그룹을 만들거나 초대코드를 입력해보세요."
+      />
     );
   }
 
@@ -326,7 +342,14 @@ export function FeedView({
           </Pressable>
         </View>
 
-        {friendTab === 'questions' ? (
+        {friendFeedStatus === 'loading' ? (
+          <FriendFeedLoading />
+        ) : friendFeedStatus === 'error' ? (
+          <FriendFeedLoadError
+            message={friendFeedError}
+            onRetry={refreshFriendFeed}
+          />
+        ) : friendTab === 'questions' ? (
           visibleQuestions.length > 0 ? (
             visibleQuestions.map(question => (
               <QuestionCard key={question.id} question={question} />
@@ -361,6 +384,8 @@ export function FeedView({
       {calendarOpen ? (
         <CalendarOverlay
           accentColor={colors.friends.accent}
+          cardTopOffset={63}
+          isFriendTheme
           period={friendDateRange.draftPeriod}
           rangeStart={friendDateRange.draftStart}
           rangeEnd={friendDateRange.draftEnd}
@@ -527,6 +552,8 @@ function QuestionModal({
 
 function CalendarOverlay({
   accentColor,
+  cardTopOffset,
+  isFriendTheme,
   period,
   rangeStart,
   rangeEnd,
@@ -539,6 +566,8 @@ function CalendarOverlay({
   onClose,
 }: {
   accentColor: string;
+  cardTopOffset: number;
+  isFriendTheme: boolean;
   period: PeriodType;
   rangeStart: string;
   rangeEnd: string | null;
@@ -595,14 +624,18 @@ function CalendarOverlay({
             style={[
               styles.selectorOption,
               value === (selector === 'year' ? year : month) &&
-                styles.selectorOptionSelected,
+                (isFriendTheme
+                  ? styles.friendSelectorOptionSelected
+                  : styles.selectorOptionSelected),
             ]}
           >
             <Text
               style={[
                 styles.selectorOptionText,
                 value === (selector === 'year' ? year : month) &&
-                  styles.selectorOptionTextSelected,
+                  (isFriendTheme
+                    ? styles.friendSelectorOptionTextSelected
+                    : styles.selectorOptionTextSelected),
               ]}
             >
               {value}
@@ -615,13 +648,21 @@ function CalendarOverlay({
   );
 
   return (
-    <View style={styles.calendarOverlay}>
-      <Pressable
-        accessibilityLabel="조회 기간 선택 영역 닫기"
-        style={styles.calendarDismiss}
-        onPress={onClose}
-      />
-      <View style={styles.calendarCard}>
+    <Modal transparent animationType="none" onRequestClose={onClose}>
+      <View style={styles.calendarOverlay}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="조회 기간 선택 영역 닫기"
+          testID="calendar-dismiss"
+          style={styles.calendarDismiss}
+          onPress={onClose}
+        />
+        <View
+          style={[
+            styles.calendarCard,
+            {top: cardTopOffset},
+            isFriendTheme && styles.friendCalendarCard,
+          ]}>
         <View style={styles.calendarTitleRow}>
           <CalendarDays size={15} color={accentColor} />
           <Text style={styles.calendarTitle}>조회 기간 선택</Text>
@@ -644,7 +685,10 @@ function CalendarOverlay({
               onPress={() => onPeriodChange(item)}
               style={[
                 styles.periodTab,
-                period === item && styles.periodSelected,
+                period === item &&
+                  (isFriendTheme
+                    ? styles.friendPeriodSelected
+                    : styles.periodSelected),
               ]}
             >
               <Text
@@ -658,7 +702,11 @@ function CalendarOverlay({
             </Pressable>
           ))}
         </View>
-        <View style={styles.monthHeader}>
+        <View
+          style={[
+            styles.monthHeader,
+            isFriendTheme && styles.friendMonthHeader,
+          ]}>
           <Pressable
             accessibilityLabel="이전 달"
             onPress={() => moveMonth(-1)}
@@ -751,6 +799,7 @@ function CalendarOverlay({
                     testID={`date-range-track-${dateKey}`}
                     style={[
                       styles.rangeTrack,
+                      isFriendTheme && styles.friendRangeTrack,
                       (isRangeStart || isWeekStart) && styles.rangeTrackStart,
                       (isRangeEnd || isWeekEnd) && styles.rangeTrackEnd,
                       isRangeStart && styles.rangeTrackFromMiddle,
@@ -759,14 +808,23 @@ function CalendarOverlay({
                   />
                 ) : null}
                 <View
-                  style={[styles.rangeDay, isRangeEdge && styles.rangeEdge]}
+                  style={[
+                    styles.rangeDay,
+                    isRangeEdge &&
+                      (isFriendTheme
+                        ? styles.friendRangeEdge
+                        : styles.rangeEdge),
+                  ]}
                 >
                   <Text
                     style={[
                       styles.dayText,
                       index % 7 === 0 && styles.calendarSunday,
                       index % 7 === 6 && styles.calendarSaturday,
-                      isInRange && styles.rangeDayText,
+                      isInRange &&
+                        (isFriendTheme
+                          ? styles.friendRangeDayText
+                          : styles.rangeDayText),
                       isRangeEdge && styles.rangeEdgeText,
                     ]}
                   >
@@ -777,12 +835,19 @@ function CalendarOverlay({
             );
           })}
         </View>
-        <Pressable onPress={onApply} style={styles.applyButton}>
+        <Pressable
+          accessibilityLabel="조회 기간 적용"
+          onPress={onApply}
+          style={[
+            styles.applyButton,
+            isFriendTheme && styles.friendApplyButton,
+          ]}>
           <Check size={13} color={colors.white} />
           <Text style={styles.applyText}>적용하기</Text>
         </Pressable>
+        </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 
@@ -836,51 +901,75 @@ function PersonalFeedDateSection({
 
   return (
     <View testID="personal-date-section">
-      <View style={styles.dateStrip}>
-        <View style={styles.dateLeft}>
-          <CalendarDays size={18} color={colors.personal.accent} />
-          <Text
-            testID={`personal-date-summary-${group.date}`}
-            style={styles.dateSummary}
-          >
-            {formatRangeSummary(group.date, group.date)}
-          </Text>
+      <View testID={`personal-date-header-${group.date}`} style={styles.dateStrip}>
+        <View style={styles.dateHeaderRow}>
+          <View style={styles.dateLeft}>
+            <CalendarDays size={18} color={colors.personal.accent} />
+            <Text
+              testID={`personal-date-summary-${group.date}`}
+              style={styles.dateSummary}
+            >
+              {formatRangeSummary(group.date, group.date)}
+            </Text>
+          </View>
+          {representativeEmotion ? (
+            <View
+              testID={`representative-emotion-summary-${group.date}`}
+              style={styles.representativeSummary}>
+              <Text style={styles.representativeSummaryCrown}>👑</Text>
+              <Text style={styles.representativeSummaryText}>
+                {EMOTIONS.find(item => item.type === representativeEmotion)
+                  ?.label}
+              </Text>
+            </View>
+          ) : null}
         </View>
-        <View style={styles.representativeHint}>
-          <Text style={styles.representativeHintText}>
-            오늘의 대표 감정 지정
-          </Text>
-          {emotions.map(emotion => {
-            const isSelected = representativeEmotion === emotion;
-            return (
-              <Pressable
-                key={emotion}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={`${formatRangeSummary(
-                  group.date,
-                  group.date,
-                )} ${emotion} 대표 감정 ${isSelected ? '해제' : '지정'}`}
-                testID={`representative-emotion-button-${group.date}-${emotion}`}
-                onPress={() => handleRepresentativeEmotionPress(emotion)}
-                style={[
-                  styles.representativeEmotionButton,
-                  isSelected && styles.selectedRepresentativeEmotion,
-              ]}
-              >
-                {isSelected ? (
-                  <Text
-                    pointerEvents="none"
-                    testID={`representative-emotion-crown-${group.date}-${emotion}`}
-                    style={styles.representativeEmotionCrown}
-                  >
-                    👑
-                  </Text>
-                ) : null}
-                <EmotionImage emotion={emotion} size={24} />
-              </Pressable>
-            );
-          })}
+        <View
+          testID={`personal-date-divider-${group.date}`}
+          style={styles.dateDivider}
+        />
+        <View
+          testID={`representative-hint-${group.date}`}
+          style={styles.representativeHint}>
+          <View style={styles.representativeHintLabel}>
+            <Crown size={14} color={colors.personal.accent} fill="#FFF2E8" />
+            <Text style={styles.representativeHintText}>대표 감정</Text>
+          </View>
+          <View
+            testID={`representative-emotion-list-${group.date}`}
+            style={styles.representativeEmotionList}>
+            {emotions.map(emotion => {
+              const isSelected = representativeEmotion === emotion;
+              return (
+                <Pressable
+                  key={emotion}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={`${formatRangeSummary(
+                    group.date,
+                    group.date,
+                  )} ${emotion} 대표 감정 ${isSelected ? '해제' : '지정'}`}
+                  testID={`representative-emotion-button-${group.date}-${emotion}`}
+                  onPress={() => handleRepresentativeEmotionPress(emotion)}
+                  style={[
+                    styles.representativeEmotionButton,
+                    isSelected && styles.selectedRepresentativeEmotion,
+                  ]}
+                >
+                  {isSelected ? (
+                    <Text
+                      pointerEvents="none"
+                      testID={`representative-emotion-crown-${group.date}-${emotion}`}
+                      style={styles.representativeEmotionCrown}
+                    >
+                      👑
+                    </Text>
+                  ) : null}
+                  <EmotionImage emotion={emotion} size={isSelected ? 22 : 18} />
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
       {group.posts.map(post => (
@@ -902,12 +991,51 @@ function PersonalFeedDateSection({
   );
 }
 
-function EmptyState({ message, detail }: { message: string; detail: string }) {
+function EmptyState({
+  message,
+  detail,
+}: {
+  message: string;
+  detail?: string;
+}) {
   return (
     <View style={styles.empty}>
       <Sparkles size={24} color={colors.muted} />
       <Text style={styles.emptyText}>{message}</Text>
-      <Text style={styles.emptyDetail}>{detail}</Text>
+      {detail ? <Text style={styles.emptyDetail}>{detail}</Text> : null}
+    </View>
+  );
+}
+
+function FriendFeedLoading() {
+  return (
+    <View style={styles.empty}>
+      <Text style={styles.emptyText}>그룹 피드를 불러오는 중이에요.</Text>
+    </View>
+  );
+}
+
+function FriendFeedLoadError({
+  message,
+  onRetry,
+}: {
+  message: string | null;
+  onRetry: () => Promise<void>;
+}) {
+  return (
+    <View style={styles.empty}>
+      <Text accessibilityRole="alert" style={styles.emptyText}>
+        {message ?? '그룹 피드를 불러오지 못했어요.'}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="그룹 피드 다시 불러오기"
+        onPress={() => {
+          onRetry();
+        }}
+        style={styles.retryButton}>
+        <Text style={styles.retryButtonText}>다시 시도</Text>
+      </Pressable>
     </View>
   );
 }
@@ -1038,35 +1166,79 @@ const styles = StyleSheet.create({
   personalContentRefreshing: { paddingTop: 56 },
   friendContent: {paddingTop: 16, paddingBottom: 28},
   dateStrip: {
-    minHeight: 54,
-    marginHorizontal: 10,
+    marginHorizontal: 12,
     marginBottom: 22,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#F3EADF',
+    borderRadius: 12,
+    backgroundColor: colors.personal.surface,
+  },
+  dateHeaderRow: {
+    height: 42,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.62)',
   },
-  dateLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dateDivider: {
+    height: 1,
+    backgroundColor: colors.line,
+  },
+  dateLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   dateSummary: {
-    marginTop: 2,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.body,
+  },
+  representativeSummary: {
+    height: 24,
+    paddingLeft: 7,
+    paddingRight: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderWidth: 1,
+    borderColor: '#F5C649',
+    borderRadius: 12,
+    backgroundColor: '#FFF9E8',
+  },
+  representativeSummaryCrown: {fontSize: 10, lineHeight: 12},
+  representativeSummaryText: {
+    fontSize: 11,
+    fontWeight: '800',
     color: colors.body,
   },
   representativeHint: {
+    height: 43,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 22,
-    backgroundColor: colors.white,
+    paddingHorizontal: 14,
   },
-  representativeHintText: { fontSize: 12, color: colors.muted },
+  representativeHintLabel: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 8,
+    gap: 4,
+  },
+  representativeHintText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.muted,
+  },
+  representativeEmotionList: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 3,
+  },
   representativeEmotionButton: {
     width: 24,
     height: 24,
@@ -1077,18 +1249,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   selectedRepresentativeEmotion: {
-    width: 24,
-    height: 24,
+    width: 30,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#F5C649',
-    borderRadius: 12,
+    borderRadius: 15,
     backgroundColor: '#FFF9E8',
   },
   representativeEmotionCrown: {
     position: 'absolute',
-    top: -8,
+    top: -5,
     zIndex: 1,
     fontSize: 13,
     lineHeight: 14,
@@ -1310,13 +1482,7 @@ const styles = StyleSheet.create({
   sendQuestionDisabled: { backgroundColor: '#E9EBE8' },
   sendQuestionText: { fontSize: 11, fontWeight: '900', color: colors.white },
   calendarOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 30,
-    elevation: 30,
+    flex: 1,
   },
   calendarDismiss: {
     position: 'absolute',
@@ -1328,7 +1494,6 @@ const styles = StyleSheet.create({
   },
   calendarCard: {
     position: 'absolute',
-    top: 7,
     left: 22,
     right: 22,
     padding: 13,
@@ -1342,6 +1507,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 12,
   },
+  friendCalendarCard: {borderColor: colors.friends.border},
   calendarTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   calendarTitle: { fontSize: 13, fontWeight: '900', color: colors.ink },
   calendarCloseButton: {
@@ -1366,6 +1532,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F4F2',
   },
   periodSelected: { backgroundColor: '#E9E9E7' },
+  friendPeriodSelected: {backgroundColor: colors.friends.soft},
   periodText: { fontSize: 9, fontWeight: '700', color: colors.muted },
   periodTextSelected: { color: colors.ink, fontWeight: '800' },
   monthHeader: {
@@ -1378,6 +1545,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#F7F7F5',
   },
+  friendMonthHeader: {backgroundColor: colors.friends.soft},
   monthButton: {
     width: 28,
     height: 28,
@@ -1421,9 +1589,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectorOptionSelected: { backgroundColor: '#FFF0E7' },
+  friendSelectorOptionSelected: {backgroundColor: colors.friends.soft},
   selectorOptionText: { fontSize: 10, fontWeight: '700', color: colors.muted },
   selectorOptionTextSelected: {
     color: colors.personal.accent,
+    fontWeight: '900',
+  },
+  friendSelectorOptionTextSelected: {
+    color: colors.friends.accent,
     fontWeight: '900',
   },
   weekRow: { marginTop: 9, flexDirection: 'row' },
@@ -1448,6 +1621,7 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: '#FFF0E7',
   },
+  friendRangeTrack: {backgroundColor: colors.friends.soft},
   rangeTrackStart: {
     borderTopLeftRadius: 12,
     borderBottomLeftRadius: 12,
@@ -1469,10 +1643,12 @@ const styles = StyleSheet.create({
   rangeEdge: {
     backgroundColor: colors.personal.accent,
   },
+  friendRangeEdge: {backgroundColor: colors.friends.accent},
   dayText: { fontSize: 8, color: '#777873' },
   calendarSunday: { color: '#F06C88' },
   calendarSaturday: { color: '#4CA9CE' },
   rangeDayText: { color: colors.personal.accent, fontWeight: '800' },
+  friendRangeDayText: {color: colors.friends.accent, fontWeight: '800'},
   rangeEdgeText: { color: colors.white, fontWeight: '900' },
   applyButton: {
     height: 39,
@@ -1484,6 +1660,7 @@ const styles = StyleSheet.create({
     gap: 5,
     backgroundColor: colors.personal.accent,
   },
+  friendApplyButton: {backgroundColor: colors.friends.accent},
   applyText: { fontSize: 11, fontWeight: '900', color: colors.white },
   empty: {
     margin: 13,

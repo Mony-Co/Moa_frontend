@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
+  Crown,
   MessageCircle,
   MoreHorizontal,
   Pencil,
   Smile,
-  Star,
   Trash2,
 } from 'lucide-react-native';
 import { Post, ReactionType, ThemeMode } from '../types';
@@ -93,18 +93,9 @@ export function PostCard({
         </View>
         <View style={styles.authorBlock}>
           {theme === 'personal' ? (
-            <View style={styles.personalTitleRow}>
-              <Text style={[styles.author, styles.personalAuthor]}>
-                <EmotionTitle post={post} />
-              </Text>
-              {isRepresentative ? (
-                <View style={styles.representativeBadge}>
-                  <Text style={styles.representativeBadgeText}>
-                    👑 오늘의 대표 감정
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+            <Text style={[styles.author, styles.personalAuthor]}>
+              <EmotionTitle post={post} />
+            </Text>
           ) : (
             <Text style={[styles.author, styles.friendAuthor]}>
               {post.author.nickname}
@@ -120,21 +111,53 @@ export function PostCard({
             {date} (월)
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="게시물 메뉴"
-          onTouchStart={event => event.stopPropagation()}
-          onPress={() => setMoreMenuOpen(!isMenuOpen)}
-          style={[
-            styles.moreButton,
-            theme === 'personal' && styles.personalMoreButton,
-          ]}
-        >
-          <MoreHorizontal
-            size={theme === 'personal' ? 20 : 16}
-            color="#B4B7B2"
-          />
-        </Pressable>
+        <View testID={`post-header-actions-${post.id}`} style={styles.headerActions}>
+          {theme === 'personal' ? (
+            <Pressable
+              accessibilityRole="button"
+              testID={`representative-button-${post.id}`}
+              accessibilityLabel={
+                isRepresentative ? '대표 감정 해제' : '대표 감정으로 지정'
+              }
+              disabled={
+                isRepresentative
+                  ? !onRepresentativeClear
+                  : !onRepresentativeSelect
+              }
+              onPress={
+                isRepresentative
+                  ? onRepresentativeClear
+                  : onRepresentativeSelect
+              }
+              style={[
+                styles.representative,
+                isRepresentative && styles.representativeSelected,
+              ]}
+            >
+              <Crown
+                size={17}
+                color={isRepresentative ? colors.personal.accent : '#9C958C'}
+                fill={isRepresentative ? colors.personal.accent : 'none'}
+                strokeWidth={2}
+              />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="게시물 메뉴"
+            onTouchStart={event => event.stopPropagation()}
+            onPress={() => setMoreMenuOpen(!isMenuOpen)}
+            style={[
+              styles.moreButton,
+              theme === 'personal' && styles.personalMoreButton,
+            ]}
+          >
+            <MoreHorizontal
+              size={theme === 'personal' ? 20 : 16}
+              color="#B4B7B2"
+            />
+          </Pressable>
+        </View>
         {isMenuOpen && (onEdit || onDelete) ? (
           <View
             style={styles.moreMenu}
@@ -210,7 +233,7 @@ export function PostCard({
         </View>
       ) : null}
 
-      {post.tags.length > 0 || theme === 'personal' ? (
+      {post.tags.length > 0 ? (
         <View
           style={[styles.tags, theme === 'personal' && styles.personalTags]}
         >
@@ -234,44 +257,6 @@ export function PostCard({
               </Text>
             </View>
           ))}
-          {theme === 'personal' ? (
-            <Pressable
-              accessibilityRole="button"
-              testID={`representative-button-${post.id}`}
-              accessibilityLabel={
-                isRepresentative ? '대표 감정 해제' : '대표 감정으로 지정'
-              }
-              disabled={
-                isRepresentative
-                  ? !onRepresentativeClear
-                  : !onRepresentativeSelect
-              }
-              onPress={
-                isRepresentative
-                  ? onRepresentativeClear
-                  : onRepresentativeSelect
-              }
-              style={[
-                styles.representative,
-                isRepresentative && styles.representativeSelected,
-              ]}
-            >
-              <Star
-                size={17}
-                color={isRepresentative ? colors.personal.accent : '#9C958C'}
-                fill={isRepresentative ? `${colors.personal.accent}25` : 'none'}
-                strokeWidth={2}
-              />
-              <Text
-                style={[
-                  styles.representativeText,
-                  isRepresentative && styles.representativeSelectedText,
-                ]}
-              >
-                {isRepresentative ? '대표 감정' : '대표 지정'}
-              </Text>
-            </Pressable>
-          ) : null}
         </View>
       ) : null}
 
@@ -396,23 +381,10 @@ const styles = StyleSheet.create({
   author: { fontSize: 13, fontWeight: '900', color: colors.ink },
   personalAuthor: { fontSize: 17 },
   friendAuthor: {fontSize: 15},
-  personalTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  representativeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: '#F6D47A',
-    borderRadius: radius.pill,
-    backgroundColor: '#FFF9E8',
-  },
-  representativeBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#E79D18',
-  },
   date: { fontSize: 9, color: colors.muted, marginTop: 3 },
   personalDate: { fontSize: 11, marginTop: 5 },
   friendDate: {fontSize: 11, marginTop: 5},
+  headerActions: {flexDirection: 'row', alignItems: 'center', gap: 2},
   moreButton: {
     width: 34,
     height: 34,
@@ -514,24 +486,19 @@ const styles = StyleSheet.create({
   tagText: {fontSize: 10, fontWeight: '800'},
   personalTagText: { fontSize: 11 },
   representative: {
-    marginLeft: 'auto',
-    minWidth: 94,
-    minHeight: 36,
-    flexDirection: 'row',
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
     borderWidth: 1,
     borderColor: '#ECE9E4',
     borderRadius: radius.pill,
     backgroundColor: '#FCFBF9',
   },
-  representativeText: { fontSize: 12, fontWeight: '800', color: '#918D87' },
   representativeSelected: {
     borderColor: `${colors.personal.accent}55`,
     backgroundColor: `${colors.personal.accent}12`,
   },
-  representativeSelectedText: { color: colors.personal.accent },
   reactionPicker: {
     position: 'absolute',
     left: 13,

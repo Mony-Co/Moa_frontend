@@ -82,6 +82,13 @@ describe('PostCard', () => {
       </AppProvider>,
     );
 
+    expect(view.getAllByLabelText('대표 감정으로 지정')).toHaveLength(2);
+    expect(
+      view.getByTestId('post-header-actions-personal-tired'),
+    ).toContainElement(
+      view.getByTestId('representative-button-personal-tired'),
+    );
+
     await fireEvent.press(
       view.getByTestId('representative-button-personal-tired'),
     );
@@ -89,7 +96,7 @@ describe('PostCard', () => {
       'tired',
     );
     expect(view.getByLabelText('대표 감정 해제')).toBeOnTheScreen();
-    expect(view.getByText('👑 오늘의 대표 감정')).toBeOnTheScreen();
+    expect(view.queryByText('하루의 대표 감정')).toBeNull();
 
     await fireEvent.press(
       view.getByTestId('representative-button-personal-joy'),
@@ -103,7 +110,7 @@ describe('PostCard', () => {
     expect(view.getByTestId('representative-emotion')).toHaveTextContent(
       '없음',
     );
-    expect(view.queryByText('👑 오늘의 대표 감정')).toBeNull();
+    expect(view.queryByText('하루의 대표 감정')).toBeNull();
   });
 
   it('메뉴 밖을 누르면 게시글 메뉴를 닫는다', async () => {
