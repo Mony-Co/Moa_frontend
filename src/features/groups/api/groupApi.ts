@@ -41,3 +41,15 @@ export async function createFriendGroup(name: string): Promise<Group> {
   });
   return toGroup(response);
 }
+
+export async function joinFriendGroup(inviteCode: string): Promise<Group> {
+  const response = await apiRequest<GroupApiResponse>('/groups/join', {
+    method: 'POST',
+    body: {inviteCode: inviteCode.trim()},
+  });
+  return toGroup(response);
+}
+
+export async function leaveFriendGroup(groupId: string): Promise<void> {
+  await apiRequest<void>(`/groups/${groupId}`, {method: 'DELETE'});
+}

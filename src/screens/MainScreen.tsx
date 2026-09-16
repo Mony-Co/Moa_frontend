@@ -71,13 +71,12 @@ export function MainScreen() {
           accessibilityLabel="메뉴 열기"
           onPress={() => setMenuOpen(true)}
           style={styles.headerButton}>
-          <Menu size={isPersonal ? 22 : 20} color="#45534D" />
+          <Menu size={22} color="#45534D" />
         </Pressable>
 
         <View style={styles.headerCenter}>
           <View style={[styles.dot, {backgroundColor: palette.accent}]} />
-          <Text
-            style={[styles.headerTitle, isPersonal && styles.personalHeaderTitle]}>
+          <Text style={styles.headerTitle}>
             {isPersonal ? '개인 피드' : selectedGroup?.name ?? '친구 피드'}
           </Text>
         </View>
@@ -94,7 +93,7 @@ export function MainScreen() {
               }
             }}
             style={styles.calendarButton}>
-            <CalendarDays size={isPersonal ? 22 : 20} color="#45534D" />
+            <CalendarDays size={22} color="#45534D" />
           </Pressable>
         ) : (
           <View style={styles.headerRightPlaceholder} />
@@ -336,7 +335,7 @@ const styles = StyleSheet.create({
   safeArea: {flex: 1, backgroundColor: colors.white},
   mainContent: {flex: 1},
   header: {
-    height: 56,
+    height: 60,
     paddingHorizontal: 13,
     flexDirection: 'row',
     alignItems: 'center',
@@ -344,7 +343,6 @@ const styles = StyleSheet.create({
     borderBottomColor: '#DCE5E0',
   },
   personalHeader: {
-    height: 60,
     backgroundColor: '#FFF9F0',
     borderBottomColor: colors.line,
   },
@@ -367,8 +365,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dot: {width: 5, height: 5, borderRadius: 3},
-  headerTitle: {fontSize: 14, fontWeight: '900', color: '#37413D'},
-  personalHeaderTitle: {fontSize: 16},
+  headerTitle: {fontSize: 16, fontWeight: '900', color: '#37413D'},
   calendarButton: {
     width: 44,
     height: 44,

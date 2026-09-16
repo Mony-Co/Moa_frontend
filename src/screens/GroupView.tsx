@@ -25,16 +25,24 @@ export function GroupView() {
   const {
     createError,
     createOpen,
+    closeLeaveConfirmation,
     friendGroupsError,
     friendGroupsStatus,
     groupName,
+    groupToLeave,
     groups,
     handleCreate,
     handleJoin,
+    handleLeave,
     inviteCode,
     isCreating,
+    isJoining,
+    isLeaving,
+    joinError,
+    leaveError,
     message,
     refreshFriendGroups,
+    openLeaveConfirmation,
     selectedGroup,
     selectGroup,
     setCreateOpen,
@@ -47,6 +55,40 @@ export function GroupView() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}>
+        <View style={styles.inviteCard}>
+          <View style={styles.cardTitleRow}>
+            <UserPlus size={14} color={colors.friends.accent} />
+            <Text style={styles.cardTitle}>초대 코드로 그룹 가입하기</Text>
+          </View>
+          <View style={styles.joinRow}>
+            <TextInput
+              accessibilityLabel="초대 코드"
+              value={inviteCode}
+              onChangeText={setInviteCode}
+              autoCapitalize="characters"
+              placeholder="예: MOA104 또는 TRIO33"
+              placeholderTextColor="#B5BAB6"
+              maxLength={8}
+              style={styles.inviteInput}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="초대 코드로 그룹 가입"
+              onPress={handleJoin}
+              disabled={!inviteCode.trim() || isJoining}
+              style={[
+                styles.joinButton,
+                (!inviteCode.trim() || isJoining) && styles.joinDisabled,
+              ]}>
+              <Text style={styles.joinButtonText}>
+                {isJoining ? '가입 중...' : '가입'}
+              </Text>
+            </Pressable>
+          </View>
+          {message ? <Text style={styles.message}>{message}</Text> : null}
+          {joinError ? <Text style={styles.joinError}>{joinError}</Text> : null}
+        </View>
+
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
             <UsersRound size={14} color={colors.friends.accent} />
@@ -103,15 +145,28 @@ export function GroupView() {
                   selected && styles.groupCardSelected,
                 ]}>
                 <View style={styles.groupTop}>
-                  <Text style={styles.groupName}>{group.name}</Text>
-                  <View style={styles.memberCount}>
-                    <Text style={styles.memberCountText}>
-                      {group.members.length}/5명
-                    </Text>
+                  <View style={styles.groupTitleSection}>
+                    <Text style={styles.groupName}>{group.name}</Text>
+                    <View style={styles.memberCount}>
+                      <Text style={styles.memberCountText}>
+                        {group.members.length}/5명
+                      </Text>
+                    </View>
+                    {selected ? (
+                      <Check size={12} color={colors.friends.accent} />
+                    ) : null}
                   </View>
-                  {selected ? (
-                    <Check size={12} color={colors.friends.accent} />
-                  ) : null}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${group.name} 나가기`}
+                    hitSlop={8}
+                    onPress={event => {
+                      event.stopPropagation();
+                      openLeaveConfirmation(group);
+                    }}
+                    style={styles.leaveButton}>
+                    <LogOut size={12} color="#B8BBB7" />
+                  </Pressable>
                 </View>
                 <View style={styles.codeRow}>
                   <Text style={styles.codeLabel}>초대코드</Text>
@@ -119,64 +174,33 @@ export function GroupView() {
                   <Copy size={11} color={colors.muted} />
                 </View>
                 <View style={styles.groupBottom}>
-                  <View style={styles.avatarStack}>
-                    {group.members.map((member, index) => (
-                      <View
-                        key={member.id}
-                        style={[
-                          styles.memberAvatar,
-                          index > 0 && styles.memberAvatarOverlap,
-                        ]}>
-                        <Text style={styles.memberAvatarText}>
-                          {member.nickname[0]}
-                        </Text>
-                      </View>
-                    ))}
+                  <View style={styles.memberProfileSection}>
+                    <View style={styles.avatarStack}>
+                      {group.members.map((member, index) => (
+                        <View
+                          key={member.id}
+                          style={[
+                            styles.memberAvatar,
+                            index > 0 && styles.memberAvatarOverlap,
+                          ]}>
+                          <Text style={styles.memberAvatarText}>
+                            {member.nickname[0]}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
                   </View>
-                  <Text numberOfLines={1} style={styles.memberNames}>
-                    {group.members.map(member => member.nickname).join(', ')}
-                  </Text>
-                  <LogOut size={12} color="#B8BBB7" />
+                  <View style={styles.memberNameSection}>
+                    <Text numberOfLines={1} style={styles.memberNames}>
+                      {group.members.map(member => member.nickname).join(', ')}
+                    </Text>
+                  </View>
                 </View>
               </Pressable>
             );
           })
         )}
 
-        <View style={styles.inviteCard}>
-          <View style={styles.cardTitleRow}>
-            <UserPlus size={14} color={colors.friends.accent} />
-            <Text style={styles.cardTitle}>초대 코드로 그룹 가입하기</Text>
-          </View>
-          <View style={styles.joinRow}>
-            <TextInput
-              value={inviteCode}
-              onChangeText={setInviteCode}
-              autoCapitalize="characters"
-              placeholder="예: MOA104 또는 TRIO33"
-              placeholderTextColor="#B5BAB6"
-              maxLength={8}
-              style={styles.inviteInput}
-            />
-            <Pressable
-              onPress={handleJoin}
-              disabled={!inviteCode.trim()}
-              style={[
-                styles.joinButton,
-                !inviteCode.trim() && styles.joinDisabled,
-              ]}>
-              <Text style={styles.joinButtonText}>가입</Text>
-            </Pressable>
-          </View>
-          <View style={styles.warning}>
-            <AlertTriangle size={10} color="#C6A14E" />
-            <Text style={styles.warningText}>
-              최대 5명 정원의 소규모 그룹입니다. 탈퇴 후에는 기존 콘텐츠에
-              접근할 수 없어요.
-            </Text>
-          </View>
-          {message ? <Text style={styles.message}>{message}</Text> : null}
-        </View>
       </ScrollView>
 
       <Modal
@@ -225,6 +249,52 @@ export function GroupView() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <Modal
+        visible={groupToLeave !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeLeaveConfirmation}>
+        <Pressable style={styles.backdrop} onPress={closeLeaveConfirmation}>
+          <Pressable style={styles.leaveSheet} onPress={() => undefined}>
+            <View style={styles.leaveTitleRow}>
+              <AlertTriangle size={17} color="#F03B5B" />
+              <Text style={styles.leaveTitle}>그룹 탈퇴 확인</Text>
+            </View>
+            <Text style={styles.leaveDescription}>
+              정말로 이 그룹에서 나가시겠어요? 이전에 작성한 글, 감정 공유,
+              질문 답변은 피드에 그대로 남지만 그룹을 나가면 해당 콘텐츠를 더
+              이상 볼 수 없게 됩니다.
+            </Text>
+            {leaveError ? (
+              <Text style={styles.leaveError}>{leaveError}</Text>
+            ) : null}
+            <View style={styles.leaveActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="그룹 탈퇴 취소"
+                disabled={isLeaving}
+                onPress={closeLeaveConfirmation}
+                style={styles.cancelLeaveButton}>
+                <Text style={styles.cancelLeaveButtonText}>취소</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="그룹 탈퇴하기"
+                disabled={isLeaving}
+                onPress={handleLeave}
+                style={[
+                  styles.confirmLeaveButton,
+                  isLeaving && styles.confirmLeaveButtonDisabled,
+                ]}>
+                <Text style={styles.confirmLeaveButtonText}>
+                  {isLeaving ? '탈퇴 중...' : '탈퇴하기'}
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
@@ -232,6 +302,7 @@ export function GroupView() {
 const styles = StyleSheet.create({
   content: {padding: 16, paddingBottom: 30},
   inviteCard: {
+    marginBottom: 22,
     padding: 14,
     borderRadius: 15,
     borderWidth: 1,
@@ -262,21 +333,13 @@ const styles = StyleSheet.create({
   },
   joinDisabled: {backgroundColor: '#E6E9E6'},
   joinButtonText: {fontSize: 10, fontWeight: '900', color: colors.white},
-  warning: {
-    marginTop: 9,
-    padding: 10,
-    flexDirection: 'row',
-    gap: 5,
-    borderRadius: 7,
-    backgroundColor: '#FFFBEF',
-  },
-  warningText: {flex: 1, fontSize: 8, lineHeight: 10, color: '#8E805E'},
   message: {
     marginTop: 7,
     fontSize: 9,
     fontWeight: '700',
     color: colors.friends.accent,
   },
+  joinError: {marginTop: 7, fontSize: 9, fontWeight: '700', color: '#C85757'},
   sectionHeader: {
     marginBottom: 10,
     flexDirection: 'row',
@@ -343,7 +406,13 @@ const styles = StyleSheet.create({
     borderColor: colors.friends.accent,
     backgroundColor: '#FBFEFC',
   },
-  groupTop: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  groupTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  groupTitleSection: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  leaveButton: {padding: 4},
   groupName: {fontSize: 12, fontWeight: '900', color: colors.ink},
   memberCount: {
     paddingHorizontal: 5,
@@ -368,7 +437,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
+  memberProfileSection: {flexShrink: 0},
   avatarStack: {flexDirection: 'row'},
   memberAvatar: {
     width: 29,
@@ -386,9 +457,13 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: colors.friends.accent,
   },
-  memberNames: {
+  memberNameSection: {
     flex: 1,
-    marginLeft: 8,
+    marginLeft: 16,
+    alignItems: 'flex-end',
+  },
+  memberNames: {
+    textAlign: 'right',
     fontSize: 8,
     color: colors.muted,
   },
@@ -399,6 +474,36 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(25,31,28,0.45)',
   },
   createSheet: {padding: 18, borderRadius: 16, backgroundColor: colors.white},
+  leaveSheet: {padding: 19, borderRadius: 16, backgroundColor: colors.white},
+  leaveTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  leaveTitle: {fontSize: 13, fontWeight: '900', color: colors.ink},
+  leaveDescription: {
+    marginTop: 13,
+    fontSize: 10,
+    lineHeight: 15,
+    color: colors.muted,
+  },
+  leaveError: {marginTop: 9, fontSize: 10, color: '#C85757'},
+  leaveActions: {marginTop: 17, flexDirection: 'row', gap: 8},
+  cancelLeaveButton: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F3F1',
+  },
+  cancelLeaveButtonText: {fontSize: 10, fontWeight: '900', color: '#626963'},
+  confirmLeaveButton: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.friends.accent,
+  },
+  confirmLeaveButtonDisabled: {backgroundColor: colors.friends.border},
+  confirmLeaveButtonText: {fontSize: 10, fontWeight: '900', color: colors.white},
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',

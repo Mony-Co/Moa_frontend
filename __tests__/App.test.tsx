@@ -5,6 +5,8 @@ import {fetchPersonalFeed} from '../src/services/personalFeed';
 import {
   createFriendGroup,
   fetchFriendGroups,
+  joinFriendGroup,
+  leaveFriendGroup,
 } from '../src/features/groups/api/groupApi';
 import {fetchFriendGroupFeed} from '../src/features/friend-feed/api/friendFeedApi';
 
@@ -15,6 +17,8 @@ jest.mock('../src/services/personalFeed', () => ({
 jest.mock('../src/features/groups/api/groupApi', () => ({
   createFriendGroup: jest.fn(),
   fetchFriendGroups: jest.fn(),
+  joinFriendGroup: jest.fn(),
+  leaveFriendGroup: jest.fn(),
 }));
 
 jest.mock('../src/features/friend-feed/api/friendFeedApi', () => ({
@@ -24,6 +28,8 @@ jest.mock('../src/features/friend-feed/api/friendFeedApi', () => ({
 const mockedFetchPersonalFeed = jest.mocked(fetchPersonalFeed);
 const mockedCreateFriendGroup = jest.mocked(createFriendGroup);
 const mockedFetchFriendGroups = jest.mocked(fetchFriendGroups);
+const mockedJoinFriendGroup = jest.mocked(joinFriendGroup);
+const mockedLeaveFriendGroup = jest.mocked(leaveFriendGroup);
 const mockedFetchFriendGroupFeed = jest.mocked(fetchFriendGroupFeed);
 
 describe('App', () => {
@@ -46,6 +52,13 @@ describe('App', () => {
       inviteCode: 'MOA7K2P',
       members: [{id: 'user_me', nickname: '은정'}],
     });
+    mockedJoinFriendGroup.mockResolvedValue({
+      id: 'group_joined',
+      name: '함께하는 친구들',
+      inviteCode: 'MOAJOIN1',
+      members: [{id: 'user_me', nickname: '은정'}],
+    });
+    mockedLeaveFriendGroup.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -168,6 +181,39 @@ describe('App', () => {
     ).toBeOnTheScreen();
   });
 
+  it('소속 그룹이 여러 개면 그룹을 선택할 때까지 그룹 관리 탭을 보여준다', async () => {
+    mockedFetchFriendGroups.mockResolvedValue([
+      {
+        id: 'group_1',
+        name: '첫 번째 그룹',
+        inviteCode: 'MOAFIRST',
+        members: [{id: 'user_me', nickname: '은정'}],
+      },
+      {
+        id: 'group_2',
+        name: '두 번째 그룹',
+        inviteCode: 'MOASECOND',
+        members: [{id: 'user_me', nickname: '은정'}],
+      },
+    ]);
+
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('시작하기'));
+    await fireEvent.press(view.getByText('친구 테마'));
+
+    expect(await view.findByText('내가 소속된 그룹 (2)')).toBeOnTheScreen();
+    expect(view.queryByText('공유 피드')).toBeNull();
+
+    await fireEvent.press(view.getByText('두 번째 그룹'));
+
+    expect(await view.findByText('공유 피드')).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(mockedFetchFriendGroupFeed).toHaveBeenCalledWith('group_2'),
+    );
+  });
+
   it('소속 그룹이 없으면 안내 카드와 그룹 만들기 동선을 보여준다', async () => {
     mockedFetchFriendGroups.mockResolvedValue([]);
 
@@ -210,6 +256,100 @@ describe('App', () => {
       expect(mockedCreateFriendGroup).toHaveBeenCalledWith('새 친구 그룹'),
     );
     expect(await view.findByText('MOA7K2P')).toBeOnTheScreen();
+  });
+
+  it('초대 코드로 가입한 그룹을 서버 응답으로 선택한다', async () => {
+    mockedFetchFriendGroups.mockResolvedValue([]);
+
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('시작하기'));
+    await fireEvent.press(view.getByText('친구 테마'));
+    await view.findByText('소속된 그룹이 전혀 없습니다');
+
+    await fireEvent.changeText(view.getByLabelText('초대 코드'), 'moajoin1');
+    await fireEvent.press(view.getByLabelText('초대 코드로 그룹 가입'));
+
+    await waitFor(() =>
+      expect(mockedJoinFriendGroup).toHaveBeenCalledWith('moajoin1'),
+    );
+    expect(await view.findByText('함께하는 친구들에 참여했습니다.')).toBeOnTheScreen();
+    expect(view.getByText('MOAJOIN1')).toBeOnTheScreen();
+  });
+
+  it('초대 코드 가입 실패를 보여주고 다시 시도할 수 있다', async () => {
+    mockedFetchFriendGroups.mockResolvedValue([]);
+    mockedJoinFriendGroup.mockRejectedValueOnce(
+      new Error('그룹 정원이 가득 찼습니다.'),
+    );
+
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('시작하기'));
+    await fireEvent.press(view.getByText('친구 테마'));
+    await view.findByText('소속된 그룹이 전혀 없습니다');
+
+    await fireEvent.changeText(view.getByLabelText('초대 코드'), 'MOAFULL1');
+    await fireEvent.press(view.getByLabelText('초대 코드로 그룹 가입'));
+
+    expect(await view.findByText('그룹 정원이 가득 찼습니다.')).toBeOnTheScreen();
+    expect(view.getByLabelText('초대 코드')).toHaveDisplayValue('MOAFULL1');
+  });
+
+  it('그룹 탈퇴를 확인한 뒤 목록과 선택 그룹에서 제거한다', async () => {
+    mockedLeaveFriendGroup.mockClear();
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('시작하기'));
+    await fireEvent.press(view.getByText('친구 테마'));
+    await view.findByText('모아 메이트 🍃');
+    await fireEvent.press(view.getByRole('tab', {name: '그룹 관리'}));
+
+    await fireEvent.press(view.getByLabelText('모아 메이트 🍃 나가기'));
+    expect(await view.findByText('그룹 탈퇴 확인')).toBeOnTheScreen();
+    expect(
+      view.getByText(
+        '정말로 이 그룹에서 나가시겠어요? 이전에 작성한 글, 감정 공유, 질문 답변은 피드에 그대로 남지만 그룹을 나가면 해당 콘텐츠를 더 이상 볼 수 없게 됩니다.',
+      ),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(view.getByLabelText('그룹 탈퇴 취소'));
+    expect(view.queryByText('그룹 탈퇴 확인')).toBeNull();
+
+    await fireEvent.press(view.getByLabelText('모아 메이트 🍃 나가기'));
+    await fireEvent.press(view.getByLabelText('그룹 탈퇴하기'));
+
+    await waitFor(() =>
+      expect(mockedLeaveFriendGroup).toHaveBeenCalledWith('group_1'),
+    );
+    expect(await view.findByText('소속된 그룹이 전혀 없습니다')).toBeOnTheScreen();
+  });
+
+  it('그룹 탈퇴 실패를 보여주고 다시 시도할 수 있다', async () => {
+    mockedLeaveFriendGroup.mockClear();
+    mockedLeaveFriendGroup.mockRejectedValueOnce(
+      new Error('그룹을 나갈 수 없습니다.'),
+    );
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('시작하기'));
+    await fireEvent.press(view.getByText('친구 테마'));
+    await view.findByText('모아 메이트 🍃');
+    await fireEvent.press(view.getByRole('tab', {name: '그룹 관리'}));
+    await fireEvent.press(view.getByLabelText('모아 메이트 🍃 나가기'));
+    await fireEvent.press(view.getByLabelText('그룹 탈퇴하기'));
+
+    expect(await view.findByText('그룹을 나갈 수 없습니다.')).toBeOnTheScreen();
+    await fireEvent.press(view.getByLabelText('그룹 탈퇴하기'));
+
+    await waitFor(() =>
+      expect(mockedLeaveFriendGroup).toHaveBeenCalledTimes(2),
+    );
+    expect(await view.findByText('소속된 그룹이 전혀 없습니다')).toBeOnTheScreen();
   });
 
   it('통계에서 최근 7일 흐름과 이동 가능한 월간 달력을 보여준다', async () => {

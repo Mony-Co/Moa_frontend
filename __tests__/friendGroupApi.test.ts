@@ -1,7 +1,13 @@
-import {fetchFriendGroupFeed} from '../src/features/friend-feed/api/friendFeedApi';
+import {
+  createFriendPost,
+  fetchRecommendedFriendTags,
+  fetchFriendGroupFeed,
+} from '../src/features/friend-feed/api/friendFeedApi';
 import {
   createFriendGroup,
   fetchFriendGroups,
+  joinFriendGroup,
+  leaveFriendGroup,
 } from '../src/features/groups/api/groupApi';
 import {apiRequest} from '../src/services/apiClient';
 
@@ -67,6 +73,41 @@ describe('친구 그룹 API 변환', () => {
     });
   });
 
+  it('초대 코드 가입 응답을 화면 모델로 변환한다', async () => {
+    mockedApiRequest.mockResolvedValueOnce({
+      id: 14,
+      name: '함께하는 친구들',
+      inviteCode: 'MOA1A2B3',
+      members: [
+        {
+          id: 7,
+          nickname: '은정',
+          profileImageUrl: null,
+        },
+      ],
+    });
+
+    await expect(joinFriendGroup(' moa1a2b3 ')).resolves.toEqual({
+      id: '14',
+      name: '함께하는 친구들',
+      inviteCode: 'MOA1A2B3',
+      members: [{id: '7', nickname: '은정', profileImageUrl: undefined}],
+    });
+    expect(mockedApiRequest).toHaveBeenCalledWith('/groups/join', {
+      method: 'POST',
+      body: {inviteCode: 'moa1a2b3'},
+    });
+  });
+
+  it('그룹 탈퇴 요청을 전송한다', async () => {
+    mockedApiRequest.mockResolvedValueOnce(undefined);
+
+    await expect(leaveFriendGroup('12')).resolves.toBeUndefined();
+    expect(mockedApiRequest).toHaveBeenCalledWith('/groups/12', {
+      method: 'DELETE',
+    });
+  });
+
   it('그룹 피드 응답을 친구 게시물로 변환한다', async () => {
     mockedApiRequest.mockResolvedValueOnce({
       groupId: 12,
@@ -98,5 +139,37 @@ describe('친구 그룹 API 변환', () => {
       },
     ]);
     expect(mockedApiRequest).toHaveBeenCalledWith('/groups/12/feed');
+  });
+
+  it('친구 기록 작성 요청을 선택한 그룹으로 전송한다', async () => {
+    mockedApiRequest.mockResolvedValueOnce(42);
+
+    await expect(
+      createFriendPost('12', {
+        emotion: 'joy',
+        content: '친구들과 나누는 오늘의 기록',
+        tags: ['산책'],
+      }),
+    ).resolves.toBe(42);
+    expect(mockedApiRequest).toHaveBeenCalledWith('/groups/12/posts', {
+      method: 'POST',
+      body: {
+        emotionCode: 'joy',
+        content: '친구들과 나누는 오늘의 기록',
+        tags: ['산책'],
+      },
+    });
+  });
+
+  it('친구 그룹에서 자주 사용한 태그를 조회한다', async () => {
+    mockedApiRequest.mockResolvedValueOnce(['산책', '친구']);
+
+    await expect(fetchRecommendedFriendTags('12')).resolves.toEqual([
+      '산책',
+      '친구',
+    ]);
+    expect(mockedApiRequest).toHaveBeenCalledWith(
+      '/groups/12/tags/recommendations',
+    );
   });
 });

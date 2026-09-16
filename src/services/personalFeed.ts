@@ -1,6 +1,7 @@
 import { EmotionType, Post } from '../types';
 import { apiFormDataRequest, apiRequest } from './apiClient';
 import { Platform } from 'react-native';
+import {PostPhoto} from '../features/recording/model/photo';
 
 interface PersonalFeedApiResponse {
   startDate: string;
@@ -80,12 +81,6 @@ export interface PersonalPostUpdateInput {
   tags: string[];
 }
 
-export interface PersonalPostPhoto {
-  uri: string;
-  name: string;
-  type: 'image/jpeg' | 'image/png' | 'image/webp';
-}
-
 interface PostPhotoUploadResponse {
   photoUrl: string;
 }
@@ -117,7 +112,7 @@ export async function updatePersonalPost(
 
 export async function uploadPersonalPostPhoto(
   postId: string,
-  photo: PersonalPostPhoto,
+  photo: PostPhoto,
 ): Promise<string> {
   const formData = new FormData();
   if (Platform.OS === 'web') {

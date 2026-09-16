@@ -169,8 +169,7 @@ export function WriteView() {
           {content.length}/300
         </Text>
 
-        {isPersonal ? (
-          <>
+        <>
             <View style={styles.photoHeader}>
               <Text style={[styles.label, styles.personalLabel]}>
                 사진 추가 (선택, 최대 1장)
@@ -232,8 +231,7 @@ export function WriteView() {
             {photoError ? (
               <Text style={styles.photoError}>{photoError}</Text>
             ) : null}
-          </>
-        ) : null}
+        </>
 
         <Text style={[styles.label, styles.personalLabel]}>
           태그 입력 (선택)
@@ -268,50 +266,52 @@ export function WriteView() {
             ))}
           </View>
         ) : null}
-        <Text style={[styles.suggestionTitle, styles.personalSuggestionTitle]}>
-          추천 태그
-        </Text>
-        {isLoadingRecommendedTags ? (
-          <Text style={styles.recommendedTagMessage}>
-            추천 태그를 불러오는 중이에요.
-          </Text>
-        ) : recommendedTags.length === 0 ? (
-          <Text style={styles.recommendedTagMessage}>
-            추천 태그가 없어요.
-          </Text>
-        ) : (
-          <View
-            style={[styles.recommendedTags, styles.personalRecommendedTags]}
-          >
-            {recommendedTags.map(tag => {
-              const selected = selectedTags.includes(tag);
-              return (
-                <Pressable
-                  key={tag}
-                  onPress={() => toggleTag(tag)}
-                  style={[
-                    styles.recommendedTag,
-                    styles.personalRecommendedTag,
-                    selected && {
-                      borderColor: accent,
-                      backgroundColor: `${accent}10`,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.recommendedTagText,
-                      styles.personalRecommendedTagText,
-                      selected && { color: accent },
-                    ]}
-                  >
-                    #{tag}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+        <>
+            <Text style={[styles.suggestionTitle, styles.personalSuggestionTitle]}>
+              추천 태그
+            </Text>
+            {isLoadingRecommendedTags ? (
+              <Text style={styles.recommendedTagMessage}>
+                추천 태그를 불러오는 중이에요.
+              </Text>
+            ) : recommendedTags.length === 0 ? (
+              <Text style={styles.recommendedTagMessage}>
+                추천 태그가 없어요.
+              </Text>
+            ) : (
+              <View
+                style={[styles.recommendedTags, styles.personalRecommendedTags]}
+              >
+                {recommendedTags.map(tag => {
+                  const selected = selectedTags.includes(tag);
+                  return (
+                    <Pressable
+                      key={tag}
+                      onPress={() => toggleTag(tag)}
+                      style={[
+                        styles.recommendedTag,
+                        styles.personalRecommendedTag,
+                        selected && {
+                          borderColor: accent,
+                          backgroundColor: `${accent}10`,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.recommendedTagText,
+                          styles.personalRecommendedTagText,
+                          selected && { color: accent },
+                        ]}
+                      >
+                        #{tag}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+        </>
 
         <Pressable
           disabled={!emotion || isSubmitting}

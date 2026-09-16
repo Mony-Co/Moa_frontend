@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {Group} from '../../../types';
 import {useApp} from '../../../state/AppContext';
 
 export function useGroupManagement() {
@@ -11,6 +12,7 @@ export function useGroupManagement() {
     selectGroup,
     createGroup,
     joinGroup,
+    leaveGroup,
   } = useApp();
   const [groupName, setGroupName] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -18,6 +20,11 @@ export function useGroupManagement() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createError, setCreateError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [joinError, setJoinError] = useState('');
+  const [isJoining, setIsJoining] = useState(false);
+  const [groupToLeave, setGroupToLeave] = useState<Group | null>(null);
+  const [leaveError, setLeaveError] = useState('');
+  const [isLeaving, setIsLeaving] = useState(false);
 
   const handleCreate = async () => {
     if (!groupName.trim() || isCreating) {
@@ -40,9 +47,59 @@ export function useGroupManagement() {
     }
   };
 
-  const handleJoin = () => {
-    setMessage(joinGroup(inviteCode));
-    setInviteCode('');
+  const handleJoin = async () => {
+    if (!inviteCode.trim() || isJoining) {
+      return;
+    }
+    setJoinError('');
+    setMessage('');
+    setIsJoining(true);
+    try {
+      const group = await joinGroup(inviteCode);
+      setMessage(`${group.name}에 참여했습니다.`);
+      setInviteCode('');
+    } catch (error) {
+      setJoinError(
+        error instanceof Error
+          ? error.message
+          : '그룹에 참여하지 못했어요. 다시 시도해 주세요.',
+      );
+    } finally {
+      setIsJoining(false);
+    }
+  };
+
+  const openLeaveConfirmation = (group: Group) => {
+    setLeaveError('');
+    setGroupToLeave(group);
+  };
+
+  const closeLeaveConfirmation = () => {
+    if (isLeaving) {
+      return;
+    }
+    setLeaveError('');
+    setGroupToLeave(null);
+  };
+
+  const handleLeave = async () => {
+    if (!groupToLeave || isLeaving) {
+      return;
+    }
+    setLeaveError('');
+    setIsLeaving(true);
+    try {
+      await leaveGroup(groupToLeave.id);
+      setGroupToLeave(null);
+    } catch (error) {
+      setLeaveError(
+        error instanceof Error
+          ? error.message
+          : '그룹을 나가지 못했어요. 다시 시도해 주세요.',
+      );
+    } finally {
+      setIsLeaving(false);
+    }
   };
 
   return {
@@ -54,9 +111,17 @@ export function useGroupManagement() {
     groups,
     handleCreate,
     handleJoin,
+    handleLeave,
     isCreating,
+    isJoining,
+    isLeaving,
     inviteCode,
+    joinError,
+    leaveError,
     message,
+    groupToLeave,
+    openLeaveConfirmation,
+    closeLeaveConfirmation,
     refreshFriendGroups,
     selectedGroup,
     selectGroup,

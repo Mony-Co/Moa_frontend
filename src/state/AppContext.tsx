@@ -25,6 +25,8 @@ import {
 import {
   createFriendGroup,
   fetchFriendGroups,
+  joinFriendGroup,
+  leaveFriendGroup,
 } from '../features/groups/api/groupApi';
 
 type FriendGroupsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -68,7 +70,8 @@ interface AppContextValue {
   syncRepresentativeEmotions: (posts: Post[]) => void;
   toggleReaction: (postId: string, reaction: ReactionType) => void;
   createGroup: (name: string) => Promise<void>;
-  joinGroup: (inviteCode: string) => string;
+  joinGroup: (inviteCode: string) => Promise<Group>;
+  leaveGroup: (groupId: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -106,11 +109,14 @@ export function AppProvider({ children }: PropsWithChildren) {
     try {
       const nextGroups = await fetchFriendGroups();
       setGroups(nextGroups);
-      setSelectedGroupId(currentGroupId =>
-        nextGroups.some(group => group.id === currentGroupId)
+      setSelectedGroupId(currentGroupId => {
+        if (nextGroups.length === 1) {
+          return nextGroups[0].id;
+        }
+        return nextGroups.some(group => group.id === currentGroupId)
           ? currentGroupId
-          : nextGroups[0]?.id ?? '',
-      );
+          : '';
+      });
       setFriendGroupsStatus('ready');
     } catch (requestError) {
       setGroups([]);
@@ -148,6 +154,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const loginForDevelopment = useCallback(() => {
     // 실제 서비스에서는 Kakao SDK 인가 코드를 서버로 전달한다.
     setUser(CURRENT_USER);
+    setSelectedGroupId('');
     setHasSelectedInitialTheme(false);
   }, []);
 
@@ -327,31 +334,35 @@ export function AppProvider({ children }: PropsWithChildren) {
   );
 
   const joinGroup = useCallback(
-    (inviteCode: string) => {
+    async (inviteCode: string) => {
       if (!user) {
-        return '로그인이 필요합니다.';
+        throw new Error('로그인이 필요합니다.');
       }
-      const target = groups.find(
-        group => group.inviteCode === inviteCode.trim().toUpperCase(),
-      );
-      if (!target) {
-        return '올바르지 않은 초대 코드입니다.';
-      }
-      if (target.members.some(member => member.id === user.id)) {
-        return '이미 참여 중인 그룹입니다.';
-      }
-      if (target.members.length >= 5) {
-        return '그룹 정원이 가득 찼습니다.';
-      }
+      const group = await joinFriendGroup(inviteCode);
       setGroups(current =>
-        current.map(group =>
-          group.id === target.id
-            ? { ...group, members: [...group.members, user] }
-            : group,
-        ),
+        [group, ...current.filter(currentGroup => currentGroup.id !== group.id)],
       );
-      setSelectedGroupId(target.id);
-      return `${target.name}에 참여했습니다.`;
+      setSelectedGroupId(group.id);
+      setFriendGroupsStatus('ready');
+      setFriendGroupsError(null);
+      return group;
+    },
+    [user],
+  );
+
+  const leaveGroup = useCallback(
+    async (groupId: string) => {
+      if (!user) {
+        throw new Error('로그인이 필요합니다.');
+      }
+      await leaveFriendGroup(groupId);
+      const nextGroups = groups.filter(group => group.id !== groupId);
+      setGroups(nextGroups);
+      setSelectedGroupId(currentGroupId =>
+        currentGroupId === groupId ? nextGroups[0]?.id ?? '' : currentGroupId,
+      );
+      setFriendGroupsStatus('ready');
+      setFriendGroupsError(null);
     },
     [groups, user],
   );
@@ -386,6 +397,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       toggleReaction,
       createGroup,
       joinGroup,
+      leaveGroup,
     }),
     [
       user,
@@ -416,6 +428,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       toggleReaction,
       createGroup,
       joinGroup,
+      leaveGroup,
     ],
   );
 

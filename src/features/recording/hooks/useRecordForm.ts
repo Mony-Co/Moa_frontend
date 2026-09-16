@@ -4,19 +4,23 @@ import {
   createPersonalPost,
   deletePersonalPostPhoto,
   fetchRecommendedPersonalTags,
-  PersonalPostPhoto,
   updatePersonalPost,
   uploadPersonalPostPhoto,
 } from '../../../services/personalFeed';
+import {
+  createFriendPost,
+  fetchRecommendedFriendTags,
+  uploadFriendPostPhoto,
+} from '../../friend-feed/api/friendFeedApi';
 import { useApp } from '../../../state/AppContext';
 import { EmotionType } from '../../../types';
+import {PostPhoto} from '../model/photo';
 import { normalizeTags, parseTags } from '../model/tags';
 
 export function useRecordForm() {
   const {
     currentTheme,
     selectedGroup,
-    addPost,
     editingPersonalPost,
     clearPersonalPostEdit,
     setActiveTab,
@@ -28,12 +32,16 @@ export function useRecordForm() {
   const [existingPhotoUrl, setExistingPhotoUrl] = useState<
     string | undefined
   >();
-  const [selectedPhoto, setSelectedPhoto] = useState<PersonalPostPhoto | null>(
+  const [selectedPhoto, setSelectedPhoto] = useState<PostPhoto | null>(
     null,
   );
   const [isPhotoRemovalRequested, setIsPhotoRemovalRequested] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingFriendPhotoUpload, setPendingFriendPhotoUpload] = useState<{
+    groupId: string;
+    postId: string;
+  } | null>(null);
   const [recommendedTags, setRecommendedTags] = useState<string[]>([]);
   const [isLoadingRecommendedTags, setIsLoadingRecommendedTags] =
     useState(false);
@@ -45,21 +53,25 @@ export function useRecordForm() {
     setIsLoadingRecommendedTags(true);
 
     try {
-      setRecommendedTags(await fetchRecommendedPersonalTags());
+      if (isPersonal) {
+        setRecommendedTags(await fetchRecommendedPersonalTags());
+        return;
+      }
+      setRecommendedTags(
+        selectedGroup
+          ? await fetchRecommendedFriendTags(selectedGroup.id)
+          : [],
+      );
     } catch {
       setRecommendedTags([]);
     } finally {
       setIsLoadingRecommendedTags(false);
     }
-  }, []);
+  }, [isPersonal, selectedGroup]);
 
   useEffect(() => {
-    if (!isPersonal) {
-      setRecommendedTags([]);
-      return;
-    }
     loadRecommendedTags();
-  }, [isPersonal, loadRecommendedTags]);
+  }, [loadRecommendedTags]);
 
   useEffect(() => {
     if (!editingPersonalPost || !isPersonal) {
@@ -72,6 +84,7 @@ export function useRecordForm() {
     setExistingPhotoUrl(editingPersonalPost.photoUrl);
     setSelectedPhoto(null);
     setIsPhotoRemovalRequested(false);
+    setPendingFriendPhotoUpload(null);
     setSubmitError(null);
   }, [editingPersonalPost, isPersonal]);
 
@@ -106,7 +119,7 @@ export function useRecordForm() {
     setIsPhotoRemovalRequested(false);
   };
 
-  const setPhoto = (photo: PersonalPostPhoto) => {
+  const setPhoto = (photo: PostPhoto) => {
     setSelectedPhoto(photo);
     setIsPhotoRemovalRequested(false);
   };
@@ -118,13 +131,19 @@ export function useRecordForm() {
     }
   };
 
-  const syncPhoto = async (postId: string) => {
+  const syncPersonalPhoto = async (postId: string) => {
     if (selectedPhoto) {
       await uploadPersonalPostPhoto(postId, selectedPhoto);
       return;
     }
     if (isPhotoRemovalRequested) {
       await deletePersonalPostPhoto(postId);
+    }
+  };
+
+  const syncFriendPhoto = async (groupId: string, postId: string) => {
+    if (selectedPhoto) {
+      await uploadFriendPostPhoto(groupId, postId, selectedPhoto);
     }
   };
 
@@ -136,6 +155,7 @@ export function useRecordForm() {
     setSubmitError(null);
     setIsSubmitting(true);
     let savedPost = false;
+    let friendPhotoUpload: {groupId: string; postId: string} | null = null;
     try {
       if (isEditing && editingPersonalPost) {
         await updatePersonalPost(editingPersonalPost.id, {
@@ -144,7 +164,7 @@ export function useRecordForm() {
           tags,
         });
         savedPost = true;
-        await syncPhoto(editingPersonalPost.id);
+        await syncPersonalPhoto(editingPersonalPost.id);
         clearPersonalPostEdit();
         setActiveTab('feed');
         return;
@@ -152,14 +172,41 @@ export function useRecordForm() {
       if (isPersonal) {
         const postId = await createPersonalPost({ emotion, content, tags });
         savedPost = true;
-        await syncPhoto(String(postId));
+        await syncPersonalPhoto(String(postId));
         clearForm();
         setActiveTab('feed');
         return;
       }
-      addPost({ emotion, content, tags });
+      if (!selectedGroup) {
+        throw new Error('공유할 그룹을 선택해 주세요.');
+      }
+      if (pendingFriendPhotoUpload) {
+        await syncFriendPhoto(
+          pendingFriendPhotoUpload.groupId,
+          pendingFriendPhotoUpload.postId,
+        );
+        clearForm();
+        setActiveTab('feed');
+        return;
+      }
+      const postId = await createFriendPost(selectedGroup.id, {
+        emotion,
+        content,
+        tags,
+      });
+      savedPost = true;
+      friendPhotoUpload = {groupId: selectedGroup.id, postId: String(postId)};
+      setPendingFriendPhotoUpload(friendPhotoUpload);
+      await syncFriendPhoto(selectedGroup.id, String(postId));
       clearForm();
+      setActiveTab('feed');
     } catch (error) {
+      if (friendPhotoUpload || pendingFriendPhotoUpload) {
+        setSubmitError(
+          '글은 저장되었지만 사진을 처리하지 못했어요. 다시 눌러 사진 업로드를 재시도해 주세요.',
+        );
+        return;
+      }
       if (savedPost) {
         clearPersonalPostEdit();
         clearForm();
