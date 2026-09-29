@@ -43,6 +43,8 @@ import {PersonalFeedDateGroup} from '../features/personal-feed/model/types';
 import {usePersonalFeed} from '../features/personal-feed/hooks/usePersonalFeed';
 import {useFriendFeedDateRange} from '../features/friend-feed/hooks/useFriendFeedDateRange';
 import {useFriendGroupFeed} from '../features/friend-feed/hooks/useFriendGroupFeed';
+import {countQuestionsForRecipient} from '../features/friend-feed/model/questionCount';
+import {canManageFriendPost} from '../features/friend-feed/model/postPermissions';
 
 export function FeedView({
   calendarOpen = false,
@@ -52,6 +54,7 @@ export function FeedView({
   onCalendarOpenChange: (open: boolean) => void;
 }) {
   const {
+    user,
     currentTheme,
     selectedGroup,
     questions,
@@ -61,9 +64,13 @@ export function FeedView({
     syncRepresentativeEmotions,
     toggleReaction,
     beginPersonalPostEdit,
+    beginFriendPostEdit,
   } = useApp();
   const [friendTab, setFriendTab] = useState<'feed' | 'questions'>('feed');
   const [questionOpen, setQuestionOpen] = useState(false);
+  const [openFriendPostMenuId, setOpenFriendPostMenuId] = useState<string | null>(
+    null,
+  );
   const isPersonal = currentTheme === 'personal';
   const friendDateRange = useFriendFeedDateRange({
     calendarOpen: !isPersonal && calendarOpen,
@@ -73,7 +80,13 @@ export function FeedView({
     status: friendFeedStatus,
     error: friendFeedError,
     refresh: refreshFriendFeed,
-  } = useFriendGroupFeed(isPersonal ? undefined : selectedGroup?.id);
+    deletingPost: deletingFriendPost,
+    deleteError: friendDeleteError,
+    isDeleting: isDeletingFriendPost,
+    requestDelete: requestFriendPostDelete,
+    cancelDelete: cancelFriendPostDelete,
+    confirmDelete: confirmFriendPostDelete,
+  } = useFriendGroupFeed(isPersonal ? undefined : selectedGroup?.id, user?.id);
   const {
     deletingPost,
     draftEnd,
@@ -131,6 +144,11 @@ export function FeedView({
   );
   const visibleQuestions = questions.filter(
     question => question.groupId === selectedGroup?.id,
+  );
+  const questionCount = countQuestionsForRecipient(
+    questions,
+    selectedGroup?.id,
+    user?.id,
   );
 
   if (isPersonal) {
@@ -312,9 +330,11 @@ export function FeedView({
           >
             질문 답변
           </Text>
-          <View style={styles.countBadge}>
-            <Text style={styles.countText}>{visibleQuestions.length + 1}</Text>
-          </View>
+          {questionCount > 0 ? (
+            <View testID="question-count-badge" style={styles.countBadge}>
+              <Text style={styles.countText}>{questionCount}</Text>
+            </View>
+          ) : null}
         </Pressable>
       </View>
 
@@ -322,6 +342,7 @@ export function FeedView({
         style={[styles.scroll, styles.friendScroll]}
         contentContainerStyle={styles.friendContent}
         showsVerticalScrollIndicator={false}
+        onTouchStart={() => setOpenFriendPostMenuId(null)}
       >
         <View style={styles.questionBanner}>
           <View style={styles.bannerCopy}>
@@ -361,14 +382,29 @@ export function FeedView({
             />
           )
         ) : visiblePosts.length > 0 ? (
-          visiblePosts.map(post => (
-            <PostCard
-              key={post.id}
-              post={post}
-              theme={currentTheme}
-              onReaction={toggleReaction}
-            />
-          ))
+          visiblePosts.map(post => {
+            const canManage = canManageFriendPost(
+              post,
+              selectedGroup.id,
+              user?.id,
+            );
+            return (
+              <PostCard
+                key={post.id}
+                post={post}
+                theme={currentTheme}
+                onReaction={toggleReaction}
+                onEdit={canManage ? () => beginFriendPostEdit(post) : undefined}
+                onDelete={
+                  canManage ? () => requestFriendPostDelete(post) : undefined
+                }
+                menuOpen={openFriendPostMenuId === post.id}
+                onMenuOpenChange={open =>
+                  setOpenFriendPostMenuId(open ? post.id : null)
+                }
+              />
+            );
+          })
         ) : (
           <EmptyState
             message="첫 번째 감정 조각을 남겨보세요"
@@ -381,6 +417,49 @@ export function FeedView({
         visible={questionOpen}
         onClose={() => setQuestionOpen(false)}
       />
+      <Modal
+        visible={deletingFriendPost !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={cancelFriendPostDelete}
+      >
+        <View style={styles.postModalBackdrop}>
+          <View style={styles.deleteModalCard}>
+            <View style={styles.deleteIcon}>
+              <Text style={styles.deleteIconText}>!</Text>
+            </View>
+            <Text style={styles.deleteModalTitle}>게시글을 삭제할까요?</Text>
+            <Text style={styles.deleteModalDescription}>
+              삭제한 글은 되돌릴 수 없어요.
+            </Text>
+            {friendDeleteError ? (
+              <Text accessibilityRole="alert" style={styles.postActionError}>
+                {friendDeleteError}
+              </Text>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="친구 게시글 삭제 확인"
+              disabled={isDeletingFriendPost}
+              onPress={confirmFriendPostDelete}
+              style={styles.deleteConfirmButton}
+            >
+              <Text style={styles.deleteConfirmText}>
+                {isDeletingFriendPost ? '삭제 중...' : '삭제하기'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="친구 게시글 삭제 취소"
+              disabled={isDeletingFriendPost}
+              onPress={cancelFriendPostDelete}
+              style={styles.deleteCancelButton}
+            >
+              <Text style={styles.deleteCancelText}>취소</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
       {calendarOpen ? (
         <CalendarOverlay
           accentColor={colors.friends.accent}

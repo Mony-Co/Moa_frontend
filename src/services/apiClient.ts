@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../config/api';
+import {getSession} from '../features/auth/api/sessionStore';
 
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
@@ -24,12 +25,13 @@ export async function apiRequest<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const { accessToken, body, headers, ...requestOptions } = options;
+  const bearerToken = accessToken ?? (path === '/auth/kakao' ? null : (await getSession())?.accessToken);
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...requestOptions,
     headers: {
       Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -90,11 +92,12 @@ export async function apiFormDataRequest<T>(
   formData: FormData,
   accessToken?: string,
 ): Promise<T> {
+  const bearerToken = accessToken ?? (await getSession())?.accessToken;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
     headers: {
       Accept: 'application/json',
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
     },
     body: formData,
   });

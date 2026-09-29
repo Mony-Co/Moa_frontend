@@ -1,0 +1,100 @@
+import {act, renderHook, waitFor} from '@testing-library/react-native';
+import {
+  deleteFriendPost,
+  fetchFriendGroupFeed,
+} from '../src/features/friend-feed/api/friendFeedApi';
+import {useFriendGroupFeed} from '../src/features/friend-feed/hooks/useFriendGroupFeed';
+import {Post} from '../src/types';
+
+jest.mock('../src/features/friend-feed/api/friendFeedApi', () => ({
+  deleteFriendPost: jest.fn(),
+  fetchFriendGroupFeed: jest.fn(),
+}));
+
+const mockedDeleteFriendPost = jest.mocked(deleteFriendPost);
+const mockedFetchFriendGroupFeed = jest.mocked(fetchFriendGroupFeed);
+
+const ownPost: Post = {
+  id: 'post-1',
+  author: {id: 'server-user-1', nickname: '나'},
+  authorOwned: true,
+  emotion: 'joy',
+  content: '친구와 나누는 글',
+  tags: [],
+  createdAt: '2026-09-29T10:00:00Z',
+  type: 'friend_post',
+  groupId: 'group-1',
+  reactions: {like: [], support: [], hug: []},
+};
+
+describe('useFriendGroupFeed 글 삭제', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedFetchFriendGroupFeed.mockResolvedValue([ownPost]);
+    mockedDeleteFriendPost.mockResolvedValue(undefined);
+  });
+
+  it('서버 삭제가 성공한 뒤에만 목록에서 글을 제거한다', async () => {
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    await act(() => view.result.current.requestDelete(ownPost));
+    expect(view.result.current.deletingPost).toEqual(ownPost);
+    await act(async () => view.result.current.confirmDelete());
+
+    expect(mockedDeleteFriendPost).toHaveBeenCalledWith('group-1', 'post-1');
+    expect(view.result.current.posts).toEqual([]);
+    expect(view.result.current.deletingPost).toBeNull();
+  });
+
+  it('삭제 실패 시 글과 확인창을 유지하고 다시 시도할 수 있다', async () => {
+    mockedDeleteFriendPost.mockRejectedValueOnce(new Error('네트워크 오류'));
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    await act(() => view.result.current.requestDelete(ownPost));
+    await act(async () => view.result.current.confirmDelete());
+
+    expect(view.result.current.posts).toEqual([ownPost]);
+    expect(view.result.current.deletingPost).toEqual(ownPost);
+    expect(view.result.current.deleteError).toBe('네트워크 오류');
+
+    await act(async () => view.result.current.confirmDelete());
+    expect(mockedDeleteFriendPost).toHaveBeenCalledTimes(2);
+    expect(view.result.current.posts).toEqual([]);
+  });
+
+  it('작성자 권한 또는 그룹 접근이 없으면 삭제를 요청하지 않는다', async () => {
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    await act(() => view.result.current.requestDelete({...ownPost, authorOwned: false}));
+    expect(view.result.current.deletingPost).toBeNull();
+    await act(() => view.result.current.requestDelete({...ownPost, groupId: 'group-2'}));
+    expect(view.result.current.deletingPost).toBeNull();
+    await act(async () => view.result.current.confirmDelete());
+    expect(mockedDeleteFriendPost).not.toHaveBeenCalled();
+  });
+
+  it('삭제 확인을 연속으로 눌러도 서버에는 한 번만 요청한다', async () => {
+    let resolveDelete: () => void = () => undefined;
+    mockedDeleteFriendPost.mockImplementationOnce(
+      () => new Promise<void>(resolve => { resolveDelete = resolve; }),
+    );
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+    await act(() => view.result.current.requestDelete(ownPost));
+
+    let firstDelete: Promise<void> | undefined;
+    await act(() => {
+      firstDelete = view.result.current.confirmDelete();
+      view.result.current.confirmDelete();
+    });
+    expect(mockedDeleteFriendPost).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveDelete();
+      await firstDelete;
+    });
+    expect(view.result.current.posts).toEqual([]);
+  });
+});

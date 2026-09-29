@@ -9,7 +9,7 @@ import {
 import { useApp } from '../src/state/AppContext';
 import {useFriendGroupFeed} from '../src/features/friend-feed/hooks/useFriendGroupFeed';
 import {colors} from '../src/theme';
-import { Post } from '../src/types';
+import { Post, Question } from '../src/types';
 
 jest.mock('../src/services/personalFeed', () => ({
   clearRepresentativeEmotion: jest.fn(),
@@ -57,6 +57,12 @@ describe('FeedView', () => {
       status: 'ready',
       error: null,
       refresh: jest.fn(),
+      deletingPost: null,
+      deleteError: null,
+      isDeleting: false,
+      requestDelete: jest.fn(),
+      cancelDelete: jest.fn(),
+      confirmDelete: jest.fn(),
     });
   });
 
@@ -440,6 +446,12 @@ describe('FeedView', () => {
       status: 'ready',
       error: null,
       refresh: jest.fn(),
+      deletingPost: null,
+      deleteError: null,
+      isDeleting: false,
+      requestDelete: jest.fn(),
+      cancelDelete: jest.fn(),
+      confirmDelete: jest.fn(),
     });
     const onCalendarOpenChange = jest.fn();
 
@@ -466,6 +478,177 @@ describe('FeedView', () => {
       expect(view.queryByText('최근 7일 공유 글')).toBeNull();
       expect(onCalendarOpenChange).toHaveBeenCalledWith(false);
     });
+  });
+
+  it('친구 피드에서 작성자 본인 글에만 수정·삭제 메뉴를 보여준다', async () => {
+    const ownPost = {
+      ...createFriendPost('own-post', '2026-08-13', '내가 쓴 글'),
+      authorOwned: true,
+    };
+    const otherPost = {
+      ...createFriendPost('other-post', '2026-08-13', '친구가 쓴 글'),
+      authorOwned: false,
+    };
+    const beginFriendPostEdit = jest.fn();
+    const requestDelete = jest.fn();
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions: [],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+      beginFriendPostEdit,
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      posts: [ownPost, otherPost],
+      status: 'ready',
+      error: null,
+      refresh: jest.fn(),
+      deletingPost: null,
+      deleteError: null,
+      isDeleting: false,
+      requestDelete,
+      cancelDelete: jest.fn(),
+      confirmDelete: jest.fn(),
+    });
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+
+    expect(view.getByText('내가 쓴 글')).toBeOnTheScreen();
+    expect(view.getByText('친구가 쓴 글')).toBeOnTheScreen();
+    expect(view.getAllByLabelText('게시물 메뉴')).toHaveLength(1);
+
+    await fireEvent.press(view.getByLabelText('게시물 메뉴'));
+    expect(view.getByText('수정')).toBeOnTheScreen();
+    expect(view.getByText('삭제')).toBeOnTheScreen();
+    await fireEvent.press(view.getByText('수정'));
+    expect(beginFriendPostEdit).toHaveBeenCalledWith(ownPost);
+
+    await fireEvent.press(view.getByLabelText('게시물 메뉴'));
+    await fireEvent.press(view.getByText('삭제'));
+    expect(requestDelete).toHaveBeenCalledWith(ownPost);
+  });
+
+  it('친구 글 삭제 확인창에서 오류를 알리고 재시도할 수 있다', async () => {
+    const ownPost = {
+      ...createFriendPost('own-post', '2026-08-13', '내가 쓴 글'),
+      authorOwned: true,
+    };
+    const confirmDelete = jest.fn();
+    const cancelDelete = jest.fn();
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions: [],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      posts: [ownPost],
+      status: 'ready',
+      error: null,
+      refresh: jest.fn(),
+      deletingPost: ownPost,
+      deleteError: '서버 오류로 삭제하지 못했어요.',
+      isDeleting: false,
+      requestDelete: jest.fn(),
+      cancelDelete,
+      confirmDelete,
+    });
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+
+    expect(view.getByText('게시글을 삭제할까요?')).toBeOnTheScreen();
+    expect(view.getByText('서버 오류로 삭제하지 못했어요.')).toBeOnTheScreen();
+    await fireEvent.press(view.getByLabelText('친구 게시글 삭제 확인'));
+    expect(confirmDelete).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByLabelText('친구 게시글 삭제 취소'));
+    expect(cancelDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('질문 답변 탭에는 현재 그룹에서 나를 수신자로 선택한 질문 건수만 표시한다', async () => {
+    const questions: Question[] = [
+      {
+        id: 'question-for-me',
+        groupId: 'group_1',
+        asker: {id: 'user_other', nickname: '친구'},
+        content: '나에게 온 질문',
+        createdAt: '2026-08-13T10:00:00+09:00',
+        recipientIds: ['user_me', 'user_friend'],
+        answerCount: 0,
+      },
+      {
+        id: 'question-for-friend',
+        groupId: 'group_1',
+        asker: {id: 'user_other', nickname: '친구'},
+        content: '친구에게 온 질문',
+        createdAt: '2026-08-13T11:00:00+09:00',
+        recipientIds: ['user_friend'],
+        answerCount: 0,
+      },
+      {
+        id: 'question-other-group',
+        groupId: 'group_2',
+        asker: {id: 'user_other', nickname: '친구'},
+        content: '다른 그룹 질문',
+        createdAt: '2026-08-13T12:00:00+09:00',
+        recipientIds: ['user_me'],
+        answerCount: 0,
+      },
+    ];
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions,
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+
+    expect(view.getByTestId('question-count-badge')).toHaveTextContent('1');
+    await fireEvent.press(view.getByText('질문 답변'));
+    expect(view.getByText('나에게 온 질문')).toBeOnTheScreen();
+    expect(view.getByText('친구에게 온 질문')).toBeOnTheScreen();
+    expect(view.queryByText('다른 그룹 질문')).toBeNull();
+  });
+
+  it('나를 수신자로 선택한 질문이 없으면 질문 건수 배지를 표시하지 않는다', async () => {
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions: [{
+        id: 'question-for-friend',
+        groupId: 'group_1',
+        asker: {id: 'user_other', nickname: '친구'},
+        content: '친구에게 온 질문',
+        createdAt: '2026-08-13T11:00:00+09:00',
+        recipientIds: ['user_friend'],
+        answerCount: 0,
+      }],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+
+    expect(view.queryByTestId('question-count-badge')).toBeNull();
   });
 
   it('친구 피드 달력은 현재 조회 기간의 종료일이 속한 달을 연다', async () => {

@@ -1,30 +1,20 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {
-  Modal,
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {MessageCircle, UserRound, X} from 'lucide-react-native';
+import {MessageCircle} from 'lucide-react-native';
 import {MoaLogo} from '../components/MoaLogo';
 import {useApp} from '../state/AppContext';
 import {colors} from '../theme';
 
 export function LoginScreen() {
-  const {loginForDevelopment} = useApp();
-  const [nicknameOpen, setNicknameOpen] = useState(false);
-  const [nickname, setNickname] = useState('은정');
-
-  const start = () => {
-    if (!nickname.trim()) {
-      return;
-    }
-    setNicknameOpen(false);
-    loginForDevelopment();
-  };
+  const {authStatus, authError, loginWithKakao} = useApp();
+  const isLoading = authStatus === 'signingIn';
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -42,70 +32,30 @@ export function LoginScreen() {
         <View style={styles.footer}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setNicknameOpen(true)}
+            accessibilityLabel="카카오 로그인"
+            accessibilityState={{disabled: isLoading, busy: isLoading}}
+            onPress={loginWithKakao}
+            disabled={isLoading}
             style={({pressed}) => [
               styles.kakaoButton,
               pressed && styles.pressed,
+              isLoading && styles.disabled,
             ]}>
-            <MessageCircle
+            {isLoading ? <ActivityIndicator color="#191919" /> : <MessageCircle
               size={16}
               color="#191919"
               fill="#191919"
               style={styles.kakaoIcon}
-            />
-            <Text style={styles.kakaoText}>카카오 로그인</Text>
+            />}
+            <Text style={styles.kakaoText}>{isLoading ? '로그인 중...' : '카카오 로그인'}</Text>
           </Pressable>
+          {authError ? <Text accessibilityRole="alert" style={styles.error}>{authError}</Text> : null}
           <Text style={styles.policy}>
             시작 시 모아의 서비스 약관 및 개인정보 처리방침에 동의합니다.
           </Text>
         </View>
       </View>
 
-      <Modal
-        visible={nicknameOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNicknameOpen(false)}>
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => setNicknameOpen(false)}>
-          <Pressable style={styles.sheet} onPress={() => undefined}>
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>닉네임 설정</Text>
-              <Pressable
-                accessibilityLabel="닉네임 설정 닫기"
-                onPress={() => setNicknameOpen(false)}
-                style={styles.closeButton}>
-                <X size={18} color={colors.muted} />
-              </Pressable>
-            </View>
-            <Text style={styles.label}>닉네임</Text>
-            <View style={styles.inputWrap}>
-              <UserRound size={15} color={colors.muted} />
-              <TextInput
-                accessibilityLabel="닉네임"
-                value={nickname}
-                onChangeText={setNickname}
-                maxLength={10}
-                placeholder="닉네임을 입력하세요"
-                placeholderTextColor="#B5B4AF"
-                style={styles.input}
-              />
-            </View>
-            <Text style={styles.hint}>최대 10자까지 입력할 수 있습니다.</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={start}
-              disabled={!nickname.trim()}
-              style={[
-                styles.startButton,
-                !nickname.trim() && styles.disabled,
-              ]}>
-              <Text style={styles.startText}>시작하기</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -170,58 +120,7 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     paddingHorizontal: 10,
   },
+  error: {textAlign: 'center', color: '#B42318', fontSize: 14},
   pressed: {opacity: 0.82},
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(30,29,27,0.3)',
-  },
-  sheet: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 28,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    backgroundColor: colors.white,
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sheetTitle: {fontSize: 18, fontWeight: '900', color: colors.ink},
-  closeButton: {
-    width: 38,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: {
-    marginTop: 12,
-    marginBottom: 7,
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.muted,
-  },
-  inputWrap: {
-    height: 50,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.personal.accent,
-    borderRadius: 9,
-  },
-  input: {flex: 1, marginLeft: 8, color: colors.ink, fontSize: 15},
-  hint: {marginTop: 6, fontSize: 10, color: colors.muted},
-  startButton: {
-    height: 51,
-    marginTop: 20,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.personal.accent,
-  },
   disabled: {opacity: 0.4},
-  startText: {fontSize: 14, color: colors.white, fontWeight: '900'},
 });

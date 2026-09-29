@@ -84,6 +84,7 @@ export const INITIAL_QUESTIONS: Question[] = [
     asker: JIWOO,
     content: '오늘 지친 나에게 주고 싶은 작은 보상은 무엇인가요?',
     createdAt: '2026-07-27T10:00:00+09:00',
+    recipientIds: [CURRENT_USER.id, DOYUN.id],
     answerCount: 2,
   },
 ];

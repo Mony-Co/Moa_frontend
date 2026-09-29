@@ -11,6 +11,7 @@ interface GroupFeedApiResponse {
 
 interface FriendPostApiResponse {
   id: number;
+  authorOwned: boolean;
   author: {
     id: number;
     nickname: string;
@@ -61,6 +62,7 @@ function toFriendPost(groupId: string, post: FriendPostApiResponse): Post {
     createdAt: post.createdAt,
     type: post.content?.trim() ? 'friend_post' : 'friend_emotion',
     groupId,
+    authorOwned: post.authorOwned === true,
     reactions: {like: [], support: [], hug: []},
   };
 }
@@ -91,6 +93,44 @@ export async function createFriendPost(
         tags: input.tags,
       },
     },
+  );
+}
+
+export async function updateFriendPost(
+  groupId: string,
+  postId: string,
+  input: FriendPostInput,
+): Promise<void> {
+  await apiRequest<void>(
+    `/groups/${encodeURIComponent(groupId)}/posts/${encodeURIComponent(postId)}`,
+    {
+      method: 'PATCH',
+      body: {
+        emotionCode: input.emotion,
+        content: input.content,
+        tags: input.tags,
+      },
+    },
+  );
+}
+
+export async function deleteFriendPost(
+  groupId: string,
+  postId: string,
+): Promise<void> {
+  await apiRequest<void>(
+    `/groups/${encodeURIComponent(groupId)}/posts/${encodeURIComponent(postId)}`,
+    {method: 'DELETE'},
+  );
+}
+
+export async function deleteFriendPostPhoto(
+  groupId: string,
+  postId: string,
+): Promise<void> {
+  await apiRequest<void>(
+    `/groups/${encodeURIComponent(groupId)}/posts/${encodeURIComponent(postId)}/photo`,
+    {method: 'DELETE'},
   );
 }
 

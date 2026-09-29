@@ -100,7 +100,11 @@ export function WriteView() {
       >
         <View style={styles.titleRow}>
           <Text style={[styles.title, styles.personalTitle]}>
-            {isEditing ? '✍ 기록 수정하기' : '✍ 오늘 하루 모아보기'}
+            {isEditing
+              ? isPersonal
+                ? '✍ 기록 수정하기'
+                : '✍ 공유 글 수정하기'
+              : '✍ 오늘 하루 모아보기'}
           </Text>
           <View style={[styles.themeBadge, { backgroundColor: `${accent}12` }]}>
             <Text
@@ -327,7 +331,9 @@ export function WriteView() {
             {isSubmitting
               ? '저장 중...'
               : isEditing
-              ? '기록 수정하기'
+              ? isPersonal
+                ? '기록 수정하기'
+                : '공유 글 수정하기'
               : isPersonal
               ? '기록 모으기'
               : '친구들과 공유하기'}

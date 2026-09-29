@@ -142,21 +142,23 @@ export function PostCard({
               />
             </Pressable>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="게시물 메뉴"
-            onTouchStart={event => event.stopPropagation()}
-            onPress={() => setMoreMenuOpen(!isMenuOpen)}
-            style={[
-              styles.moreButton,
-              theme === 'personal' && styles.personalMoreButton,
-            ]}
-          >
-            <MoreHorizontal
-              size={theme === 'personal' ? 20 : 16}
-              color="#B4B7B2"
-            />
-          </Pressable>
+          {onEdit || onDelete ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="게시물 메뉴"
+              onTouchStart={event => event.stopPropagation()}
+              onPress={() => setMoreMenuOpen(!isMenuOpen)}
+              style={[
+                styles.moreButton,
+                theme === 'personal' && styles.personalMoreButton,
+              ]}
+            >
+              <MoreHorizontal
+                size={theme === 'personal' ? 20 : 16}
+                color="#B4B7B2"
+              />
+            </Pressable>
+          ) : null}
         </View>
         {isMenuOpen && (onEdit || onDelete) ? (
           <View

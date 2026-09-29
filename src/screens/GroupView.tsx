@@ -215,7 +215,7 @@ export function GroupView() {
             <View style={styles.sheetHeader}>
               <View style={styles.sheetTitleRow}>
                 <UsersRound size={15} color={colors.friends.accent} />
-                <Text style={styles.sheetTitle}>새 친구 그룹 만들기</Text>
+                <Text style={styles.sheetTitle}>새 그룹 만들기</Text>
               </View>
               <Pressable onPress={() => setCreateOpen(false)}>
                 <X size={17} color={colors.muted} />

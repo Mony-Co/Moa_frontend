@@ -32,6 +32,7 @@ export interface Group {
 export interface Post {
   id: string;
   author: User;
+  authorOwned?: boolean;
   emotion: EmotionType;
   content?: string;
   photoUrl?: string;
@@ -50,5 +51,6 @@ export interface Question {
   asker: User;
   content: string;
   createdAt: string;
+  recipientIds: string[];
   answerCount: number;
 }

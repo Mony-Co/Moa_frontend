@@ -7,7 +7,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {CURRENT_USER} from '../data/mockData';
+import {useAuthSession, AuthStatus} from '../features/auth/hooks/useAuthSession';
 import {
   AppTab,
   EmotionType,
@@ -22,6 +22,7 @@ import {
   isTabAvailable,
   resolveThemeEntryTab,
 } from '../features/app-shell/model/tabAvailability';
+import {canManageFriendPost} from '../features/friend-feed/model/postPermissions';
 import {
   createFriendGroup,
   fetchFriendGroups,
@@ -44,6 +45,8 @@ export interface RepresentativeEmotion {
 
 interface AppContextValue {
   user: User | null;
+  authStatus: AuthStatus;
+  authError: string | null;
   currentTheme: ThemeMode;
   hasSelectedInitialTheme: boolean;
   activeTab: AppTab;
@@ -54,8 +57,8 @@ interface AppContextValue {
   posts: Post[];
   questions: Question[];
   representativeEmotions: Record<string, RepresentativeEmotion>;
-  loginForDevelopment: () => void;
-  logout: () => void;
+  loginWithKakao: () => Promise<void>;
+  logout: () => Promise<void>;
   selectInitialTheme: (theme: ThemeMode) => void;
   changeTheme: (theme: ThemeMode) => void;
   setActiveTab: (tab: AppTab) => void;
@@ -65,6 +68,9 @@ interface AppContextValue {
   editingPersonalPost: Post | null;
   beginPersonalPostEdit: (post: Post) => void;
   clearPersonalPostEdit: () => void;
+  editingFriendPost: Post | null;
+  beginFriendPostEdit: (post: Post) => void;
+  clearFriendPostEdit: () => void;
   toggleRepresentativeEmotion: (post: Post) => void;
   clearRepresentativeEmotion: (recordDate: string) => void;
   syncRepresentativeEmotions: (posts: Post[]) => void;
@@ -77,7 +83,7 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: PropsWithChildren) {
-  const [user, setUser] = useState<User | null>(null);
+  const {user, authStatus, authError, loginWithKakao, logout: signOut} = useAuthSession();
   const [currentTheme, setCurrentTheme] = useState<ThemeMode>('personal');
   const [hasSelectedInitialTheme, setHasSelectedInitialTheme] = useState(false);
   const [activeTab, setActiveTabState] = useState<AppTab>('feed');
@@ -96,6 +102,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [editingPersonalPost, setEditingPersonalPost] = useState<Post | null>(
     null,
   );
+  const [editingFriendPost, setEditingFriendPost] = useState<Post | null>(null);
 
   const selectedGroup =
     groups.find(group => group.id === selectedGroupId) ?? null;
@@ -151,25 +158,20 @@ export function AppProvider({ children }: PropsWithChildren) {
     }
   }, [currentTheme, friendGroupsStatus, hasFriendGroup]);
 
-  const loginForDevelopment = useCallback(() => {
-    // 실제 서비스에서는 Kakao SDK 인가 코드를 서버로 전달한다.
-    setUser(CURRENT_USER);
-    setSelectedGroupId('');
-    setHasSelectedInitialTheme(false);
-  }, []);
-
-  const logout = useCallback(() => {
-    setUser(null);
+  const logout = useCallback(async () => {
+    await signOut();
     setHasSelectedInitialTheme(false);
     setEditingPersonalPost(null);
+    setEditingFriendPost(null);
     setActiveTabState('feed');
-  }, []);
+  }, [signOut]);
 
   const selectInitialTheme = useCallback(
     (theme: ThemeMode) => {
       setCurrentTheme(theme);
       setHasSelectedInitialTheme(true);
       setEditingPersonalPost(null);
+      setEditingFriendPost(null);
       setActiveTabState(
         resolveThemeEntryTab(
           theme,
@@ -184,6 +186,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     (theme: ThemeMode) => {
       setCurrentTheme(theme);
       setEditingPersonalPost(null);
+      setEditingFriendPost(null);
       setActiveTabState(
         resolveThemeEntryTab(
           theme,
@@ -201,6 +204,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       }
       if (tab !== 'write') {
         setEditingPersonalPost(null);
+        setEditingFriendPost(null);
       }
       setActiveTabState(tab);
     },
@@ -209,6 +213,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const selectGroup = useCallback((groupId: string) => {
     setSelectedGroupId(groupId);
+    setEditingFriendPost(null);
     setActiveTabState('feed');
   }, []);
 
@@ -244,11 +249,25 @@ export function AppProvider({ children }: PropsWithChildren) {
       return;
     }
     setEditingPersonalPost(post);
+    setEditingFriendPost(null);
     setActiveTabState('write');
   }, []);
 
   const clearPersonalPostEdit = useCallback(() => {
     setEditingPersonalPost(null);
+  }, []);
+
+  const beginFriendPostEdit = useCallback((post: Post) => {
+    if (!canManageFriendPost(post, selectedGroup?.id, user?.id)) {
+      return;
+    }
+    setEditingPersonalPost(null);
+    setEditingFriendPost(post);
+    setActiveTabState('write');
+  }, [selectedGroup?.id, user?.id]);
+
+  const clearFriendPostEdit = useCallback(() => {
+    setEditingFriendPost(null);
   }, []);
 
   const toggleRepresentativeEmotion = useCallback((post: Post) => {
@@ -358,6 +377,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       await leaveFriendGroup(groupId);
       const nextGroups = groups.filter(group => group.id !== groupId);
       setGroups(nextGroups);
+      setEditingFriendPost(null);
       setSelectedGroupId(currentGroupId =>
         currentGroupId === groupId ? nextGroups[0]?.id ?? '' : currentGroupId,
       );
@@ -370,6 +390,8 @@ export function AppProvider({ children }: PropsWithChildren) {
   const value = useMemo<AppContextValue>(
     () => ({
       user,
+      authStatus,
+      authError,
       currentTheme,
       hasSelectedInitialTheme,
       activeTab,
@@ -380,7 +402,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       posts,
       questions,
       representativeEmotions,
-      loginForDevelopment,
+      loginWithKakao,
       logout,
       selectInitialTheme,
       changeTheme,
@@ -391,6 +413,9 @@ export function AppProvider({ children }: PropsWithChildren) {
       editingPersonalPost,
       beginPersonalPostEdit,
       clearPersonalPostEdit,
+      editingFriendPost,
+      beginFriendPostEdit,
+      clearFriendPostEdit,
       toggleRepresentativeEmotion,
       clearRepresentativeEmotion,
       syncRepresentativeEmotions,
@@ -401,6 +426,8 @@ export function AppProvider({ children }: PropsWithChildren) {
     }),
     [
       user,
+      authStatus,
+      authError,
       currentTheme,
       hasSelectedInitialTheme,
       activeTab,
@@ -411,7 +438,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       posts,
       questions,
       representativeEmotions,
-      loginForDevelopment,
+      loginWithKakao,
       logout,
       selectInitialTheme,
       changeTheme,
@@ -422,6 +449,9 @@ export function AppProvider({ children }: PropsWithChildren) {
       editingPersonalPost,
       beginPersonalPostEdit,
       clearPersonalPostEdit,
+      editingFriendPost,
+      beginFriendPostEdit,
+      clearFriendPostEdit,
       toggleRepresentativeEmotion,
       clearRepresentativeEmotion,
       syncRepresentativeEmotions,

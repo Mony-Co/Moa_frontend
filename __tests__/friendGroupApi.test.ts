@@ -1,7 +1,10 @@
 import {
   createFriendPost,
+  deleteFriendPost,
+  deleteFriendPostPhoto,
   fetchRecommendedFriendTags,
   fetchFriendGroupFeed,
+  updateFriendPost,
 } from '../src/features/friend-feed/api/friendFeedApi';
 import {
   createFriendGroup,
@@ -18,6 +21,8 @@ jest.mock('../src/services/apiClient', () => ({
 const mockedApiRequest = jest.mocked(apiRequest);
 
 describe('친구 그룹 API 변환', () => {
+  beforeEach(() => mockedApiRequest.mockReset());
+
   it('그룹 목록 응답을 화면 모델로 변환한다', async () => {
     mockedApiRequest.mockResolvedValueOnce({
       groups: [
@@ -114,6 +119,7 @@ describe('친구 그룹 API 변환', () => {
       posts: [
         {
           id: 32,
+          authorOwned: true,
           author: {id: 8, nickname: '도윤', profileImageUrl: null},
           emotionCode: 'JOY',
           content: '오늘의 공유 글',
@@ -127,6 +133,7 @@ describe('친구 그룹 API 변환', () => {
     await expect(fetchFriendGroupFeed('12')).resolves.toEqual([
       {
         id: '32',
+        authorOwned: true,
         author: {id: '8', nickname: '도윤', profileImageUrl: undefined},
         emotion: 'joy',
         content: '오늘의 공유 글',
@@ -158,6 +165,31 @@ describe('친구 그룹 API 변환', () => {
         content: '친구들과 나누는 오늘의 기록',
         tags: ['산책'],
       },
+    });
+  });
+
+  it('내 그룹 공유 글의 수정·삭제와 사진 삭제를 해당 그룹 API로 요청한다', async () => {
+    mockedApiRequest.mockResolvedValue(undefined);
+
+    await updateFriendPost('12', '42', {
+      emotion: 'sadness',
+      content: '수정한 글',
+      tags: ['산책'],
+    });
+    await deleteFriendPostPhoto('12', '42');
+    await deleteFriendPost('12', '42');
+
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(1, '/groups/12/posts/42', {
+      method: 'PATCH',
+      body: {emotionCode: 'sadness', content: '수정한 글', tags: ['산책']},
+    });
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(
+      2,
+      '/groups/12/posts/42/photo',
+      {method: 'DELETE'},
+    );
+    expect(mockedApiRequest).toHaveBeenNthCalledWith(3, '/groups/12/posts/42', {
+      method: 'DELETE',
     });
   });
 

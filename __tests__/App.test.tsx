@@ -9,6 +9,23 @@ import {
   leaveFriendGroup,
 } from '../src/features/groups/api/groupApi';
 import {fetchFriendGroupFeed} from '../src/features/friend-feed/api/friendFeedApi';
+import {getKakaoAccessToken} from '../src/features/auth/api/kakaoSdk';
+import {exchangeKakaoToken} from '../src/features/auth/api/authApi';
+import {getSession, saveSession} from '../src/features/auth/api/sessionStore';
+
+jest.mock('../src/features/auth/api/kakaoSdk', () => ({
+  getKakaoAccessToken: jest.fn(),
+  logoutKakao: jest.fn(),
+}));
+jest.mock('../src/features/auth/api/authApi', () => ({
+  exchangeKakaoToken: jest.fn(),
+  fetchCurrentUser: jest.fn(),
+}));
+jest.mock('../src/features/auth/api/sessionStore', () => ({
+  getSession: jest.fn(),
+  saveSession: jest.fn(),
+  clearSession: jest.fn(),
+}));
 
 jest.mock('../src/services/personalFeed', () => ({
   fetchPersonalFeed: jest.fn(),
@@ -31,11 +48,25 @@ const mockedFetchFriendGroups = jest.mocked(fetchFriendGroups);
 const mockedJoinFriendGroup = jest.mocked(joinFriendGroup);
 const mockedLeaveFriendGroup = jest.mocked(leaveFriendGroup);
 const mockedFetchFriendGroupFeed = jest.mocked(fetchFriendGroupFeed);
+const mockedGetKakaoAccessToken = jest.mocked(getKakaoAccessToken);
+const mockedExchangeKakaoToken = jest.mocked(exchangeKakaoToken);
+const mockedGetSession = jest.mocked(getSession);
+const mockedSaveSession = jest.mocked(saveSession);
 
 describe('App', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-08-13T12:00:00'));
+    mockedGetSession.mockResolvedValue(null);
+    mockedGetKakaoAccessToken.mockResolvedValue('test-kakao-token');
+    mockedSaveSession.mockResolvedValue();
+    mockedExchangeKakaoToken.mockResolvedValue({
+      accessToken: 'test-moa-token',
+      tokenType: 'Bearer',
+      expiresAt: '2030-01-01T00:00:00Z',
+      newUser: true,
+      user: {id: 1, nickname: '은정', profileImageUrl: null},
+    });
     mockedFetchPersonalFeed.mockResolvedValue([]);
     mockedFetchFriendGroups.mockResolvedValue([
       {
@@ -74,14 +105,13 @@ describe('App', () => {
     expect(getByLabelText('모아 로고')).toBeOnTheScreen();
   });
 
-  it('카카오 로그인 뒤 닉네임과 초기 테마를 순서대로 설정한다', async () => {
+  it('카카오 로그인 후 서버 사용자로 초기 테마를 선택한다', async () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    expect(await view.findByText('닉네임 설정')).toBeOnTheScreen();
-    expect(view.getByLabelText('닉네임')).toHaveDisplayValue('은정');
-
-    await fireEvent.press(view.getByText('시작하기'));
+    expect(mockedGetKakaoAccessToken).toHaveBeenCalledTimes(1);
+    expect(mockedExchangeKakaoToken).toHaveBeenCalledWith('test-kakao-token');
+    expect(mockedSaveSession).toHaveBeenCalledWith({accessToken: 'test-moa-token', expiresAt: '2030-01-01T00:00:00Z'});
     expect(await view.findByText('시작할 테마를 선택하세요')).toBeOnTheScreen();
 
     await fireEvent.press(view.getByText('개인 테마'));
@@ -160,7 +190,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
 
     expect(await view.findByText('모아 메이트 🍃')).toBeOnTheScreen();
@@ -177,7 +206,7 @@ describe('App', () => {
 
     await fireEvent.press(view.getByText('질문하기'));
     expect(
-      await view.findByText('❓ 친구들에게 질문 던지기'),
+      view.getByText('❓ 친구들에게 질문 던지기'),
     ).toBeOnTheScreen();
   });
 
@@ -200,7 +229,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
 
     expect(await view.findByText('내가 소속된 그룹 (2)')).toBeOnTheScreen();
@@ -220,7 +248,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
 
     expect(
@@ -241,11 +268,11 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
     await view.findByText('소속된 그룹이 전혀 없습니다');
 
     await fireEvent.press(view.getByLabelText('새 그룹 만들기'));
+    expect(view.getAllByText('새 그룹 만들기')).toHaveLength(2);
     await fireEvent.changeText(
       view.getByPlaceholderText('그룹 이름을 입력하세요'),
       '새 친구 그룹',
@@ -264,7 +291,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
     await view.findByText('소속된 그룹이 전혀 없습니다');
 
@@ -287,7 +313,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
     await view.findByText('소속된 그룹이 전혀 없습니다');
 
@@ -303,7 +328,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
     await view.findByText('모아 메이트 🍃');
     await fireEvent.press(view.getByRole('tab', {name: '그룹 관리'}));
@@ -336,7 +360,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('친구 테마'));
     await view.findByText('모아 메이트 🍃');
     await fireEvent.press(view.getByRole('tab', {name: '그룹 관리'}));
@@ -356,7 +379,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('개인 테마'));
     await waitFor(() =>
       expect(mockedFetchPersonalFeed).toHaveBeenCalledWith(
@@ -387,7 +409,6 @@ describe('App', () => {
     const view = await render(<App />);
 
     await fireEvent.press(view.getByText('카카오 로그인'));
-    await fireEvent.press(view.getByText('시작하기'));
     await fireEvent.press(view.getByText('개인 테마'));
 
     expect(await view.findByLabelText('달력 보기')).toBeOnTheScreen();
