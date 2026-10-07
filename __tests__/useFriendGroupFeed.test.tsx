@@ -27,6 +27,91 @@ const ownPost: Post = {
   reactions: {like: [], support: [], hug: []},
 };
 
+describe('useFriendGroupFeed 당겨서 새로고침', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedFetchFriendGroupFeed.mockResolvedValue([ownPost]);
+  });
+
+  it('새 글을 받는 동안 기존 목록을 유지하고 중복 요청을 막는다', async () => {
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    let resolveRefresh: (posts: Post[]) => void = () => undefined;
+    mockedFetchFriendGroupFeed.mockImplementationOnce(
+      () => new Promise<Post[]>(resolve => { resolveRefresh = resolve; }),
+    );
+    let refreshPromise: Promise<void> | undefined;
+    await act(async () => {
+      refreshPromise = view.result.current.refreshByPull();
+      view.result.current.refreshByPull();
+      await Promise.resolve();
+    });
+
+    expect(mockedFetchFriendGroupFeed).toHaveBeenCalledTimes(2);
+    expect(view.result.current.isRefreshing).toBe(true);
+    expect(view.result.current.posts).toEqual([ownPost]);
+    expect(view.result.current.status).toBe('ready');
+
+    const nextPost = {...ownPost, id: 'post-2'};
+    await act(async () => {
+      resolveRefresh([nextPost]);
+      await refreshPromise;
+    });
+
+    expect(view.result.current.posts).toEqual([nextPost]);
+    expect(view.result.current.isRefreshing).toBe(false);
+  });
+
+  it('새로고침 실패 시 기존 목록을 남기고 오류를 알린다', async () => {
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+    mockedFetchFriendGroupFeed.mockRejectedValueOnce(new Error('네트워크 오류'));
+
+    await act(async () => view.result.current.refreshByPull());
+
+    expect(view.result.current.posts).toEqual([ownPost]);
+    expect(view.result.current.status).toBe('ready');
+    expect(view.result.current.error).toBe('네트워크 오류');
+    expect(view.result.current.isRefreshing).toBe(false);
+
+    const nextPost = {...ownPost, id: 'post-after-retry'};
+    mockedFetchFriendGroupFeed.mockResolvedValueOnce([nextPost]);
+    await act(async () => view.result.current.refreshByPull());
+    expect(view.result.current.posts).toEqual([nextPost]);
+    expect(view.result.current.error).toBeNull();
+  });
+
+  it('그룹을 바꾸면 이전 그룹의 늦은 새로고침 응답을 무시한다', async () => {
+    const view = await renderHook(
+      ({groupId}: {groupId: string}) => useFriendGroupFeed(groupId),
+      {initialProps: {groupId: 'group-1'}},
+    );
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    let resolveOldGroup: (posts: Post[]) => void = () => undefined;
+    mockedFetchFriendGroupFeed.mockImplementationOnce(
+      () => new Promise<Post[]>(resolve => { resolveOldGroup = resolve; }),
+    );
+    let oldRefresh: Promise<void> | undefined;
+    await act(async () => {
+      oldRefresh = view.result.current.refreshByPull();
+      await Promise.resolve();
+    });
+
+    const nextGroupPost = {...ownPost, id: 'group-2-post', groupId: 'group-2'};
+    mockedFetchFriendGroupFeed.mockResolvedValueOnce([nextGroupPost]);
+    await act(async () => view.rerender({groupId: 'group-2'}));
+    await waitFor(() => expect(view.result.current.posts).toEqual([nextGroupPost]));
+
+    await act(async () => {
+      resolveOldGroup([ownPost]);
+      await oldRefresh;
+    });
+    expect(view.result.current.posts).toEqual([nextGroupPost]);
+  });
+});
+
 describe('useFriendGroupFeed 글 삭제', () => {
   beforeEach(() => {
     jest.clearAllMocks();

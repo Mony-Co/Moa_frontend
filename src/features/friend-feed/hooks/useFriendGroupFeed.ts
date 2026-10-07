@@ -12,10 +12,14 @@ export function useFriendGroupFeed(
   const [posts, setPosts] = useState<Post[]>([]);
   const [status, setStatus] = useState<FriendGroupFeedStatus>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [deletingPost, setDeletingPost] = useState<Post | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const deletePendingRef = useRef(false);
+  const refreshingGroupRef = useRef<string | null>(null);
+  const activeGroupIdRef = useRef(groupId);
+  activeGroupIdRef.current = groupId;
 
   const refresh = useCallback(async () => {
     if (!groupId) {
@@ -28,9 +32,16 @@ export function useFriendGroupFeed(
     setStatus('loading');
     setError(null);
     try {
-      setPosts(await fetchFriendGroupFeed(groupId));
+      const nextPosts = await fetchFriendGroupFeed(groupId);
+      if (activeGroupIdRef.current !== groupId) {
+        return;
+      }
+      setPosts(nextPosts);
       setStatus('ready');
     } catch (requestError) {
+      if (activeGroupIdRef.current !== groupId) {
+        return;
+      }
       setPosts([]);
       setStatus('error');
       setError(
@@ -41,11 +52,49 @@ export function useFriendGroupFeed(
     }
   }, [groupId]);
 
+  const refreshByPull = useCallback(async () => {
+    if (
+      !groupId ||
+      status === 'loading' ||
+      refreshingGroupRef.current === groupId
+    ) {
+      return;
+    }
+
+    refreshingGroupRef.current = groupId;
+    setIsRefreshing(true);
+    setError(null);
+    try {
+      const nextPosts = await fetchFriendGroupFeed(groupId);
+      if (activeGroupIdRef.current !== groupId) {
+        return;
+      }
+      setPosts(nextPosts);
+      setStatus('ready');
+    } catch (requestError) {
+      if (activeGroupIdRef.current !== groupId) {
+        return;
+      }
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : '그룹 피드를 새로고침하지 못했어요.',
+      );
+    } finally {
+      if (refreshingGroupRef.current === groupId) {
+        refreshingGroupRef.current = null;
+        setIsRefreshing(false);
+      }
+    }
+  }, [groupId, status]);
+
   useEffect(() => {
     refresh();
   }, [refresh]);
 
   useEffect(() => {
+    refreshingGroupRef.current = null;
+    setIsRefreshing(false);
     setDeletingPost(null);
     setDeleteError(null);
   }, [groupId]);
@@ -102,6 +151,8 @@ export function useFriendGroupFeed(
     status,
     error,
     refresh,
+    refreshByPull,
+    isRefreshing,
     deletingPost,
     deleteError,
     isDeleting,

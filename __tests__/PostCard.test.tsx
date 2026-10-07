@@ -85,30 +85,67 @@ function DismissiblePostMenu() {
 }
 
 describe('PostCard', () => {
-  it('실제 게시일의 요일과 감정을 표시하고 데모 사진을 만들지 않는다', async () => {
+  it('개인 기록에는 작성 시각만 표시하고 데모 사진을 만들지 않는다', async () => {
     const view = await render(
       <PostCard
-        post={{...joyPost, id: 'post_personal_1'}}
+        post={{
+          ...joyPost,
+          id: 'post_personal_1',
+          createdAt: new Date(2026, 7, 19, 21, 42).toISOString(),
+          recordDate: '2026-08-18',
+        }}
         theme="personal"
         onReaction={jest.fn()}
       />,
     );
 
-    expect(view.getByText('8월 19일 (수)')).toBeOnTheScreen();
+    expect(view.getByText('오후 9:42')).toBeOnTheScreen();
+    expect(view.queryByText(/8월 19일/)).toBeNull();
     expect(view.queryByLabelText('햄버거 사진')).toBeNull();
   });
 
-  it('친구 감정 공유에 게시물의 실제 감정을 표시한다', async () => {
+  it('친구 피드에는 작성 날짜와 시각을 함께 표시한다', async () => {
     const view = await render(
       <PostCard
-        post={{...joyPost, id: 'friend-joy', type: 'friend_emotion'}}
+        post={{
+          ...joyPost,
+          id: 'friend-post',
+          type: 'friend_post',
+          createdAt: new Date(2026, 7, 19, 21, 42).toISOString(),
+        }}
         theme="friends"
         onReaction={jest.fn()}
       />,
     );
 
-    expect(view.getByText('기쁜 감정')).toBeOnTheScreen();
-    expect(view.queryByText('피곤한 감정')).toBeNull();
+    expect(view.getByText('8월 19일 · 오후 9:42')).toBeOnTheScreen();
+  });
+
+  it('친구 감정 공유에 큰 감정 이미지와 한 줄 문구만 표시한다', async () => {
+    const view = await render(
+      <PostCard
+        post={{
+          ...joyPost,
+          id: 'friend-joy',
+          type: 'friend_emotion',
+          content: undefined,
+          tags: [],
+        }}
+        theme="friends"
+        onReaction={jest.fn()}
+      />,
+    );
+
+    expect(view.getByLabelText('joy 감정 이미지')).toHaveStyle({width: 56, height: 56});
+    expect(view.getByTestId('emotion-share-message')).toHaveTextContent(
+      '은정님이 기쁜 감정을 전했어요',
+    );
+    expect(view.getByText('기쁜')).toHaveStyle({
+      color: '#2B6F59',
+      fontSize: 17,
+      fontWeight: '900',
+    });
+    expect(view.queryByText('오늘 하루에 어울리는 따뜻한 공감으로 전해 보세요 ✨')).toBeNull();
   });
 
   it('같은 날짜에서는 마지막으로 지정한 감정만 대표 감정으로 표시하고 다시 누르면 해제한다', async () => {

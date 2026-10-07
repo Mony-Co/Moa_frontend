@@ -80,6 +80,8 @@ export function FeedView({
     status: friendFeedStatus,
     error: friendFeedError,
     refresh: refreshFriendFeed,
+    refreshByPull: refreshFriendFeedByPull,
+    isRefreshing: isFriendFeedRefreshing,
     deletingPost: deletingFriendPost,
     deleteError: friendDeleteError,
     isDeleting: isDeletingFriendPost,
@@ -130,6 +132,7 @@ export function FeedView({
       friendPosts.filter(
         post =>
           post.type !== 'personal' &&
+          post.groupId === selectedGroup?.id &&
           matchesDateRange(
             post.recordDate ?? post.createdAt,
             friendDateRange.rangeStart,
@@ -140,6 +143,7 @@ export function FeedView({
       friendDateRange.rangeEnd,
       friendDateRange.rangeStart,
       friendPosts,
+      selectedGroup?.id,
     ],
   );
   const visibleQuestions = questions.filter(
@@ -339,10 +343,21 @@ export function FeedView({
       </View>
 
       <ScrollView
+        testID="friend-feed-scroll"
         style={[styles.scroll, styles.friendScroll]}
-        contentContainerStyle={styles.friendContent}
+        contentContainerStyle={[
+          styles.friendContent,
+          isFriendFeedRefreshing && styles.friendContentRefreshing,
+        ]}
         showsVerticalScrollIndicator={false}
         onTouchStart={() => setOpenFriendPostMenuId(null)}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFriendFeedRefreshing}
+            onRefresh={refreshFriendFeedByPull}
+            tintColor={colors.friends.accent}
+          />
+        }
       >
         <View style={styles.questionBanner}>
           <View style={styles.bannerCopy}>
@@ -411,6 +426,11 @@ export function FeedView({
             detail="친구들과 오늘의 마음을 가볍게 나눠보세요."
           />
         )}
+        {friendFeedStatus === 'ready' && friendFeedError ? (
+          <Text accessibilityRole="alert" style={styles.friendFeedRefreshError}>
+            {friendFeedError}
+          </Text>
+        ) : null}
       </ScrollView>
 
       <QuestionModal
@@ -1244,6 +1264,7 @@ const styles = StyleSheet.create({
   personalContent: { paddingTop: 14, paddingBottom: 28 },
   personalContentRefreshing: { paddingTop: 56 },
   friendContent: {paddingTop: 16, paddingBottom: 28},
+  friendContentRefreshing: {paddingTop: 56},
   dateStrip: {
     marginHorizontal: 12,
     marginBottom: 22,
@@ -1770,6 +1791,13 @@ const styles = StyleSheet.create({
   personalFeedRefreshError: {
     marginHorizontal: 16,
     marginTop: 2,
+    fontSize: 11,
+    textAlign: 'center',
+    color: '#DC5A68',
+  },
+  friendFeedRefreshError: {
+    marginHorizontal: 16,
+    marginTop: 8,
     fontSize: 11,
     textAlign: 'center',
     color: '#DC5A68',

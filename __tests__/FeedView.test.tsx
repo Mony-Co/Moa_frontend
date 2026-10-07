@@ -57,6 +57,8 @@ describe('FeedView', () => {
       status: 'ready',
       error: null,
       refresh: jest.fn(),
+      refreshByPull: jest.fn(),
+      isRefreshing: false,
       deletingPost: null,
       deleteError: null,
       isDeleting: false,
@@ -141,6 +143,64 @@ describe('FeedView', () => {
       );
       expect(view.getByText('새로고침 후 기록')).toBeOnTheScreen();
     });
+  });
+
+  it('공유 피드와 질문 답변 탭에서 모두 당겨서 그룹 피드 재조회를 호출한다', async () => {
+    const refreshByPull = jest.fn().mockResolvedValue(undefined);
+    mockedUseApp.mockReturnValue({
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions: [],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      ...mockedUseFriendGroupFeed('group_1'),
+      refreshByPull,
+      isRefreshing: true,
+    });
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    const scroll = view.getByTestId('friend-feed-scroll');
+    expect(scroll.props.refreshControl.props.refreshing).toBe(true);
+    expect(scroll.props.contentContainerStyle).toEqual(
+      expect.arrayContaining([expect.objectContaining({paddingTop: 56})]),
+    );
+
+    await act(async () => scroll.props.refreshControl.props.onRefresh());
+    await fireEvent.press(view.getByText('질문 답변'));
+    expect(view.getByText('아직 등록된 질문이 없어요')).toBeOnTheScreen();
+    await act(async () =>
+      view.getByTestId('friend-feed-scroll').props.refreshControl.props.onRefresh(),
+    );
+
+    expect(refreshByPull).toHaveBeenCalledTimes(2);
+  });
+
+  it('질문 답변 탭에서 새로고침 오류를 표시한다', async () => {
+    mockedUseApp.mockReturnValue({
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions: [],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      ...mockedUseFriendGroupFeed('group_1'),
+      error: '네트워크 오류',
+    });
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문 답변'));
+
+    expect(view.getByText('아직 등록된 질문이 없어요')).toBeOnTheScreen();
+    expect(view.getByText('네트워크 오류')).toBeOnTheScreen();
   });
 
   it('조회 기간의 연월을 선택 상자로만 변경한다', async () => {
@@ -446,6 +506,8 @@ describe('FeedView', () => {
       status: 'ready',
       error: null,
       refresh: jest.fn(),
+      refreshByPull: jest.fn(),
+      isRefreshing: false,
       deletingPost: null,
       deleteError: null,
       isDeleting: false,
@@ -508,6 +570,8 @@ describe('FeedView', () => {
       status: 'ready',
       error: null,
       refresh: jest.fn(),
+      refreshByPull: jest.fn(),
+      isRefreshing: false,
       deletingPost: null,
       deleteError: null,
       isDeleting: false,
@@ -556,6 +620,8 @@ describe('FeedView', () => {
       status: 'ready',
       error: null,
       refresh: jest.fn(),
+      refreshByPull: jest.fn(),
+      isRefreshing: false,
       deletingPost: ownPost,
       deleteError: '서버 오류로 삭제하지 못했어요.',
       isDeleting: false,

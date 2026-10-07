@@ -10,9 +10,9 @@ import {
 } from 'lucide-react-native';
 import { Post, ReactionType, ThemeMode } from '../types';
 import { colors, radius } from '../theme';
-import { EmotionBadge } from './EmotionBadge';
 import { EmotionImage } from './EmotionImage';
 import { PostPhotoImage } from './PostPhotoImage';
+import {formatPostTimestamp} from '../features/feed/model/formatPostTimestamp';
 
 const reactionMeta: Array<{
   type: ReactionType;
@@ -70,11 +70,7 @@ export function PostCard({
     theme === 'personal' ? colors.personal.accent : colors.friends.accent;
   const tagColor = theme === 'friends' ? '#424943' : accent;
   const tagBackground = theme === 'friends' ? '#E7EAE7' : `${accent}10`;
-  const date = new Intl.DateTimeFormat('ko-KR', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-  }).format(new Date(post.createdAt));
+  const timestamp = formatPostTimestamp(post.createdAt, theme);
   const isEmotionShare = post.type === 'friend_emotion';
 
   return (
@@ -117,7 +113,7 @@ export function PostCard({
               theme === 'friends' && styles.friendDate,
             ]}
           >
-            {date}
+            {timestamp}
           </Text>
         </View>
         <View testID={`post-header-actions-${post.id}`} style={styles.headerActions}>
@@ -204,16 +200,13 @@ export function PostCard({
 
       {isEmotionShare ? (
         <View style={styles.emotionShare}>
-          <EmotionBadge emotion={post.emotion} compact />
-          <Text style={styles.emotionShareText}>
-            {post.author.nickname}님이 오늘{' '}
-            <Text style={[styles.emotionEmphasis, { color: accent }]}>
-              {emotionAdjectives[post.emotion]} 감정
-            </Text>
-            을 전했어요
-          </Text>
-          <Text style={styles.emotionShareHint}>
-            오늘 하루에 어울리는 따뜻한 공감으로 전해 보세요 ✨
+          <EmotionImage emotion={post.emotion} size={56} />
+          <Text testID="emotion-share-message" style={styles.emotionShareText}>
+            {post.author.nickname}님이{' '}
+            <Text style={styles.emotionEmphasis}>
+              {emotionAdjectives[post.emotion]}
+            </Text>{' '}
+            감정을 전했어요
           </Text>
         </View>
       ) : post.content ? (
@@ -424,7 +417,7 @@ const styles = StyleSheet.create({
   friendContent: {fontSize: 15, lineHeight: 24, marginTop: 16},
   emotionShare: {
     marginTop: 13,
-    minHeight: 132,
+    minHeight: 150,
     padding: 18,
     borderWidth: 1.2,
     borderColor: colors.friends.border,
@@ -434,18 +427,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emotionShareText: {
-    marginTop: 8,
+    marginTop: 10,
     textAlign: 'center',
     fontSize: 15,
     lineHeight: 22,
+    fontWeight: '600',
     color: colors.ink,
   },
-  emotionEmphasis: { fontWeight: '900' },
-  emotionShareHint: {
-    marginTop: 8,
-    fontSize: 11,
-    color: '#9A9B96',
-    textAlign: 'center',
+  emotionEmphasis: {
+    color: '#2B6F59',
+    fontSize: 17,
+    fontWeight: '900',
   },
   photo: {
     height: 172,
