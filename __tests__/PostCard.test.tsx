@@ -5,6 +5,16 @@ import { PostCard } from '../src/components/PostCard';
 import { AppProvider, useApp } from '../src/state/AppContext';
 import { Post } from '../src/types';
 
+jest.mock('../src/features/auth/hooks/useAuthSession', () => ({
+  useAuthSession: () => ({
+    user: null,
+    authStatus: 'signedOut',
+    authError: null,
+    loginWithKakao: jest.fn(),
+    logout: jest.fn(),
+  }),
+}));
+
 const tiredPost: Post = {
   id: 'personal-tired',
   author: { id: 'user_me', nickname: '은정' },

@@ -23,9 +23,13 @@ const loginResponse = {
 
 describe('카카오 세션', () => {
   beforeEach(() => {
-    jest.resetAllMocks();
-    jest.useFakeTimers({doNotFake: ['setTimeout', 'setInterval']});
-    jest.setSystemTime(new Date('2026-09-29T00:00:00Z'));
+    jest.mocked(getSession).mockReset();
+    jest.mocked(getKakaoAccessToken).mockReset();
+    jest.mocked(exchangeKakaoToken).mockReset();
+    jest.mocked(fetchCurrentUser).mockReset();
+    jest.mocked(saveSession).mockReset();
+    jest.mocked(clearSession).mockReset();
+    jest.mocked(logoutKakao).mockReset();
     jest.mocked(getSession).mockResolvedValue(null);
     jest.mocked(getKakaoAccessToken).mockResolvedValue('test-kakao-token');
     jest.mocked(exchangeKakaoToken).mockResolvedValue(loginResponse);
@@ -33,7 +37,7 @@ describe('카카오 세션', () => {
     jest.mocked(clearSession).mockResolvedValue();
     jest.mocked(logoutKakao).mockResolvedValue();
   });
-  afterEach(() => {jest.useRealTimers(); jest.clearAllMocks();});
+  afterEach(() => {jest.clearAllMocks();});
 
   it('서버 확인 뒤에만 로그인 상태가 되고 토큰을 안전한 저장소에 둔다', async () => {
     const view = await renderHook(useAuthSession);
@@ -64,6 +68,20 @@ describe('카카오 세션', () => {
     expect(view.result.current.authStatus).toBe('signedIn');
   });
 
+  it('카카오 서버 장애를 안내하고 로그인 화면에서 재시도할 수 있다', async () => {
+    jest.mocked(exchangeKakaoToken).mockRejectedValueOnce(new ApiError(502, 'KAKAO_UNAVAILABLE', '카카오 서비스 오류'));
+    const view = await renderHook(useAuthSession);
+    await waitFor(() => expect(view.result.current.authStatus).toBe('signedOut'));
+
+    await act(async () => {await view.result.current.loginWithKakao();});
+    expect(view.result.current.authError).toContain('카카오 로그인 서비스에 연결할 수 없습니다');
+    expect(view.result.current.user).toBeNull();
+    expect(saveSession).not.toHaveBeenCalled();
+
+    await act(async () => {await view.result.current.loginWithKakao();});
+    expect(view.result.current.authStatus).toBe('signedIn');
+  });
+
   it('진행 중 중복 제출을 막고 저장 실패 시 로그인시키지 않는다', async () => {
     let release!: (value: typeof loginResponse) => void;
     jest.mocked(exchangeKakaoToken).mockImplementationOnce(() => new Promise(resolve => {release = resolve;}));
@@ -71,7 +89,7 @@ describe('카카오 세션', () => {
     const view = await renderHook(useAuthSession);
     await waitFor(() => expect(view.result.current.authStatus).toBe('signedOut'));
     let first!: Promise<void>;
-    act(() => {first = view.result.current.loginWithKakao();});
+    await act(async () => {first = view.result.current.loginWithKakao();});
     await act(async () => {await view.result.current.loginWithKakao();});
     expect(exchangeKakaoToken).toHaveBeenCalledTimes(1);
     await act(async () => {release(loginResponse); await first;});
@@ -83,7 +101,6 @@ describe('카카오 세션', () => {
     jest.mocked(getSession).mockResolvedValueOnce({accessToken: 'test-moa-token', expiresAt: loginResponse.expiresAt});
     jest.mocked(fetchCurrentUser).mockRejectedValueOnce(new ApiError(401, 'UNAUTHORIZED', '인증 필요'));
     const view = await renderHook(useAuthSession);
-    console.log('restore debug', view.result.current, jest.mocked(getSession).mock.calls, jest.mocked(fetchCurrentUser).mock.calls, jest.mocked(clearSession).mock.calls);
     await waitFor(() => expect(view.result.current.authStatus).toBe('signedOut'));
     expect(clearSession).toHaveBeenCalledTimes(1);
     expect(view.result.current.user).toBeNull();

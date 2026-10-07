@@ -71,7 +71,14 @@ def enableProguardInReleaseBuilds = false
  * this variant is about 6MiB larger per architecture than default.
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
-def kakaoNativeAppKey = providers.gradleProperty('KAKAO_NATIVE_APP_KEY').orElse(providers.environmentVariable('KAKAO_NATIVE_APP_KEY')).getOrElse('')
+def frontendEnv = new Properties()
+def frontendEnvFile = rootProject.file('../.env')
+if (frontendEnvFile.exists()) {
+    frontendEnvFile.withReader('UTF-8') { reader -> frontendEnv.load(reader) }
+}
+def kakaoNativeAppKey = providers.gradleProperty('KAKAO_NATIVE_APP_KEY')
+    .orElse(providers.environmentVariable('KAKAO_NATIVE_APP_KEY'))
+    .getOrElse(frontendEnv.getProperty('KAKAO_NATIVE_APP_KEY', ''))
 
 android {
     ndkVersion rootProject.ext.ndkVersion

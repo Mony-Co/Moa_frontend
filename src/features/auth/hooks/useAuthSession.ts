@@ -62,6 +62,8 @@ export function useAuthSession() {
     } catch (error) {
       setAuthError(error instanceof ApiError && error.status === 401
         ? '카카오 인증이 만료되었습니다. 다시 시도해 주세요.'
+        : error instanceof ApiError && error.code === 'KAKAO_UNAVAILABLE'
+          ? '카카오 로그인 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
         : error instanceof Error && error.message.startsWith('카카오 로그인은')
           ? error.message
           : '로그인하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
