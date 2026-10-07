@@ -85,6 +85,32 @@ function DismissiblePostMenu() {
 }
 
 describe('PostCard', () => {
+  it('실제 게시일의 요일과 감정을 표시하고 데모 사진을 만들지 않는다', async () => {
+    const view = await render(
+      <PostCard
+        post={{...joyPost, id: 'post_personal_1'}}
+        theme="personal"
+        onReaction={jest.fn()}
+      />,
+    );
+
+    expect(view.getByText('8월 19일 (수)')).toBeOnTheScreen();
+    expect(view.queryByLabelText('햄버거 사진')).toBeNull();
+  });
+
+  it('친구 감정 공유에 게시물의 실제 감정을 표시한다', async () => {
+    const view = await render(
+      <PostCard
+        post={{...joyPost, id: 'friend-joy', type: 'friend_emotion'}}
+        theme="friends"
+        onReaction={jest.fn()}
+      />,
+    );
+
+    expect(view.getByText('기쁜 감정')).toBeOnTheScreen();
+    expect(view.queryByText('피곤한 감정')).toBeNull();
+  });
+
   it('같은 날짜에서는 마지막으로 지정한 감정만 대표 감정으로 표시하고 다시 누르면 해제한다', async () => {
     const view = await render(
       <AppProvider>

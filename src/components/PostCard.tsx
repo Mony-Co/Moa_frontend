@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   Crown,
   MessageCircle,
@@ -12,6 +12,7 @@ import { Post, ReactionType, ThemeMode } from '../types';
 import { colors, radius } from '../theme';
 import { EmotionBadge } from './EmotionBadge';
 import { EmotionImage } from './EmotionImage';
+import { PostPhotoImage } from './PostPhotoImage';
 
 const reactionMeta: Array<{
   type: ReactionType;
@@ -22,6 +23,15 @@ const reactionMeta: Array<{
   { type: 'support', label: '응원', emoji: '✨' },
   { type: 'hug', label: '안아주기', emoji: '🤗' },
 ];
+
+const emotionAdjectives: Record<Post['emotion'], string> = {
+  joy: '기쁜',
+  sadness: '슬픈',
+  anger: '화난',
+  anxiety: '불안한',
+  calm: '평온한',
+  tired: '피곤한',
+};
 
 export function PostCard({
   post,
@@ -63,10 +73,9 @@ export function PostCard({
   const date = new Intl.DateTimeFormat('ko-KR', {
     month: 'long',
     day: 'numeric',
+    weekday: 'short',
   }).format(new Date(post.createdAt));
   const isEmotionShare = post.type === 'friend_emotion';
-  const isFeaturedPersonal =
-    theme === 'personal' && post.id === 'post_personal_1';
 
   return (
     <View
@@ -108,7 +117,7 @@ export function PostCard({
               theme === 'friends' && styles.friendDate,
             ]}
           >
-            {date} (월)
+            {date}
           </Text>
         </View>
         <View testID={`post-header-actions-${post.id}`} style={styles.headerActions}>
@@ -199,7 +208,7 @@ export function PostCard({
           <Text style={styles.emotionShareText}>
             {post.author.nickname}님이 오늘{' '}
             <Text style={[styles.emotionEmphasis, { color: accent }]}>
-              피곤한 감정
+              {emotionAdjectives[post.emotion]} 감정
             </Text>
             을 전했어요
           </Text>
@@ -220,19 +229,7 @@ export function PostCard({
       ) : null}
 
       {post.photoUrl ? (
-        <Image
-          accessibilityLabel="첨부 사진"
-          source={{ uri: post.photoUrl }}
-          style={[styles.photo, styles.personalPhoto]}
-        />
-      ) : isFeaturedPersonal ? (
-        <View
-          accessibilityLabel="햄버거 사진"
-          style={[styles.photo, styles.personalPhoto]}
-        >
-          <View style={styles.photoGlow} />
-          <Text style={styles.photoEmoji}>🍔</Text>
-        </View>
+        <PostPhotoImage photoUrl={post.photoUrl} style={[styles.photo, styles.personalPhoto]} />
       ) : null}
 
       {post.tags.length > 0 ? (
@@ -460,15 +457,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#2B211C',
   },
   personalPhoto: { height: 198, marginTop: 16, borderRadius: 14 },
-  photoGlow: {
-    position: 'absolute',
-    width: 190,
-    height: 100,
-    borderRadius: 90,
-    backgroundColor: '#7D3D18',
-    opacity: 0.75,
-  },
-  photoEmoji: { fontSize: 88 },
   tags: {
     flexDirection: 'row',
     flexWrap: 'wrap',

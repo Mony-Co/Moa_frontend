@@ -32,12 +32,6 @@ import {
 
 type FriendGroupsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-interface NewPostInput {
-  emotion: EmotionType;
-  content: string;
-  tags: string[];
-}
-
 export interface RepresentativeEmotion {
   postId: string;
   emotion: EmotionType;
@@ -64,7 +58,6 @@ interface AppContextValue {
   setActiveTab: (tab: AppTab) => void;
   selectGroup: (groupId: string) => void;
   refreshFriendGroups: () => Promise<void>;
-  addPost: (input: NewPostInput) => void;
   editingPersonalPost: Post | null;
   beginPersonalPostEdit: (post: Post) => void;
   clearPersonalPostEdit: () => void;
@@ -216,33 +209,6 @@ export function AppProvider({ children }: PropsWithChildren) {
     setEditingFriendPost(null);
     setActiveTabState('feed');
   }, []);
-
-  const addPost = useCallback(
-    ({ emotion, content, tags }: NewPostInput) => {
-      if (!user || (currentTheme === 'friends' && !selectedGroup)) {
-        return;
-      }
-      const isPersonal = currentTheme === 'personal';
-      const nextPost: Post = {
-        id: `post_${Date.now()}`,
-        author: user,
-        emotion,
-        content: content.trim() || undefined,
-        tags,
-        createdAt: new Date().toISOString(),
-        type: isPersonal
-          ? 'personal'
-          : content.trim()
-          ? 'friend_post'
-          : 'friend_emotion',
-        groupId: isPersonal ? undefined : selectedGroupId,
-        reactions: { like: [], support: [], hug: [] },
-      };
-      setPosts(current => [nextPost, ...current]);
-      setActiveTabState('feed');
-    },
-    [currentTheme, selectedGroup, selectedGroupId, user],
-  );
 
   const beginPersonalPostEdit = useCallback((post: Post) => {
     if (post.type !== 'personal') {
@@ -409,7 +375,6 @@ export function AppProvider({ children }: PropsWithChildren) {
       setActiveTab,
       selectGroup,
       refreshFriendGroups,
-      addPost,
       editingPersonalPost,
       beginPersonalPostEdit,
       clearPersonalPostEdit,
@@ -445,7 +410,6 @@ export function AppProvider({ children }: PropsWithChildren) {
       setActiveTab,
       selectGroup,
       refreshFriendGroups,
-      addPost,
       editingPersonalPost,
       beginPersonalPostEdit,
       clearPersonalPostEdit,

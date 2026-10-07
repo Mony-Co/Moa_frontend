@@ -186,6 +186,24 @@ describe('App', () => {
     ).toBeNull();
   });
 
+  it('메뉴에 로그인한 사용자의 닉네임을 표시한다', async () => {
+    mockedExchangeKakaoToken.mockResolvedValueOnce({
+      accessToken: 'test-moa-token',
+      tokenType: 'Bearer',
+      expiresAt: '2030-01-01T00:00:00Z',
+      newUser: true,
+      user: {id: 2, nickname: '실제 사용자', profileImageUrl: null},
+    });
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(await view.findByText('개인 테마'));
+    await fireEvent.press(view.getByLabelText('메뉴 열기'));
+
+    expect(view.getByText('실제 사용자')).toBeOnTheScreen();
+    expect(view.queryByLabelText('프로필 수정')).toBeNull();
+  });
+
   it('친구 테마에서 공유 피드와 질문 답변 구성을 제공한다', async () => {
     const view = await render(<App />);
 

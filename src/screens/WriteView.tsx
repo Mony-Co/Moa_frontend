@@ -13,7 +13,7 @@ import {
 import { Camera, Check, ImagePlus, Tag, X } from 'lucide-react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { EmotionImage } from '../components/EmotionImage';
-import { EMOTIONS } from '../data/mockData';
+import { EMOTIONS } from '../data/emotions';
 import { useRecordForm } from '../features/recording/hooks/useRecordForm';
 import { colors } from '../theme';
 

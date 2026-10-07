@@ -1,6 +1,6 @@
 import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import {EMOTIONS} from '../data/mockData';
+import {EMOTIONS} from '../data/emotions';
 import {EmotionType} from '../types';
 import {EmotionImage} from './EmotionImage';
 

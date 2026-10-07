@@ -26,7 +26,7 @@ import {
 } from 'lucide-react-native';
 import { PostCard } from '../components/PostCard';
 import { EmotionImage } from '../components/EmotionImage';
-import { EMOTIONS } from '../data/mockData';
+import { EMOTIONS } from '../data/emotions';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme';
 import { Post, ReactionType } from '../types';

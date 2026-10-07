@@ -5,7 +5,6 @@ import {
   StatusBar,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -14,7 +13,6 @@ import {
   Check,
   LogOut,
   Menu,
-  Pencil,
   UserRound,
   UsersRound,
   X,
@@ -42,12 +40,9 @@ export function MainScreen() {
     nickname,
     friendCalendarOpen,
     personalCalendarOpen,
-    profileEditing,
     setMenuOpen,
-    setNickname,
     setFriendCalendarOpen,
     setPersonalCalendarOpen,
-    setProfileEditing,
     switchTheme,
     tabs,
   } = useMainScreen();
@@ -194,37 +189,7 @@ export function MainScreen() {
                 <Text style={styles.drawerName}>{nickname}</Text>
                 <Text style={styles.drawerMeta}>카카오 계정 연동됨</Text>
               </View>
-              <Pressable
-                accessibilityLabel="프로필 수정"
-                onPress={() => setProfileEditing(value => !value)}
-                style={styles.editButton}>
-                <Pencil size={16} color={colors.muted} />
-              </Pressable>
             </View>
-
-            {profileEditing ? (
-              <View style={styles.profileEditor}>
-                <Text style={styles.editorLabel}>프로필 수정</Text>
-                <TextInput
-                  value={nickname}
-                  onChangeText={setNickname}
-                  maxLength={10}
-                  style={styles.nicknameInput}
-                />
-                <View style={styles.avatarOptions}>
-                  {['은', '정', '🍃', '🌿', '🌱', '🌼'].map(option => (
-                    <View key={option} style={styles.avatarOption}>
-                      <Text style={styles.avatarOptionText}>{option}</Text>
-                    </View>
-                  ))}
-                </View>
-                <Pressable
-                  onPress={() => setProfileEditing(false)}
-                  style={styles.saveProfile}>
-                  <Text style={styles.saveProfileText}>저장</Text>
-                </Pressable>
-              </View>
-            ) : null}
 
             <Text style={styles.drawerSection}>테마 선택</Text>
             <ThemeCard
@@ -442,54 +407,6 @@ const styles = StyleSheet.create({
   drawerUser: {flex: 1, marginLeft: 11},
   drawerName: {fontSize: 15, fontWeight: '900', color: colors.ink},
   drawerMeta: {fontSize: 10, color: colors.muted, marginTop: 3},
-  editButton: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  profileEditor: {
-    marginTop: -8,
-    marginBottom: 13,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: '#FAFAF8',
-  },
-  editorLabel: {fontSize: 11, fontWeight: '800', color: colors.muted},
-  nicknameInput: {
-    height: 36,
-    marginTop: 7,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: '#E1E2DE',
-    borderRadius: 8,
-    color: colors.ink,
-    fontSize: 12,
-    backgroundColor: colors.white,
-  },
-  avatarOptions: {
-    marginTop: 9,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  avatarOption: {
-    width: 27,
-    height: 27,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ECEEEA',
-  },
-  avatarOptionText: {fontSize: 12, color: colors.ink},
-  saveProfile: {
-    height: 31,
-    marginTop: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.personal.accent,
-  },
-  saveProfileText: {fontSize: 11, fontWeight: '900', color: colors.white},
   drawerSection: {
     marginTop: 8,
     marginBottom: 8,

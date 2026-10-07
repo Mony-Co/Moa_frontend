@@ -6,10 +6,8 @@ import {AppTab, ThemeMode} from '../../../types';
 export function useMainScreen() {
   const app = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [profileEditing, setProfileEditing] = useState(false);
   const [friendCalendarOpen, setFriendCalendarOpen] = useState(false);
   const [personalCalendarOpen, setPersonalCalendarOpen] = useState(false);
-  const [nickname, setNickname] = useState(app.user?.nickname ?? '은정');
   const isPersonal = app.currentTheme === 'personal';
   const tabs: Array<{id: AppTab; label: string; icon: typeof BookHeart}> = [
     {id: 'feed', label: '피드', icon: BookHeart},
@@ -29,14 +27,11 @@ export function useMainScreen() {
     friendCalendarOpen,
     isPersonal,
     menuOpen,
-    nickname,
+    nickname: app.user?.nickname ?? '',
     personalCalendarOpen,
-    profileEditing,
     setMenuOpen,
-    setNickname,
     setFriendCalendarOpen,
     setPersonalCalendarOpen,
-    setProfileEditing,
     switchTheme,
     tabs,
   };
