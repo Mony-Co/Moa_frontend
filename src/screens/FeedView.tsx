@@ -1,5 +1,7 @@
 import React, {
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -29,7 +31,7 @@ import { EmotionImage } from '../components/EmotionImage';
 import { EMOTIONS } from '../data/emotions';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme';
-import { Post, ReactionType } from '../types';
+import { Post, Question, ReactionType, User } from '../types';
 import {
   buildCalendarDays,
   formatRangeSummary,
@@ -43,8 +45,10 @@ import {PersonalFeedDateGroup} from '../features/personal-feed/model/types';
 import {usePersonalFeed} from '../features/personal-feed/hooks/usePersonalFeed';
 import {useFriendFeedDateRange} from '../features/friend-feed/hooks/useFriendFeedDateRange';
 import {useFriendGroupFeed} from '../features/friend-feed/hooks/useFriendGroupFeed';
+import {useFriendQuestions} from '../features/friend-feed/hooks/useFriendQuestions';
 import {countQuestionsForRecipient} from '../features/friend-feed/model/questionCount';
 import {canManageFriendPost} from '../features/friend-feed/model/postPermissions';
+import {formatPostTimestamp} from '../features/feed/model/formatPostTimestamp';
 
 export function FeedView({
   calendarOpen = false,
@@ -57,7 +61,6 @@ export function FeedView({
     user,
     currentTheme,
     selectedGroup,
-    questions,
     representativeEmotions,
     toggleRepresentativeEmotion,
     clearRepresentativeEmotion,
@@ -85,10 +88,20 @@ export function FeedView({
     deletingPost: deletingFriendPost,
     deleteError: friendDeleteError,
     isDeleting: isDeletingFriendPost,
+    reactionError,
+    reactionPendingPostId,
+    selectReaction: selectFriendReaction,
     requestDelete: requestFriendPostDelete,
     cancelDelete: cancelFriendPostDelete,
     confirmDelete: confirmFriendPostDelete,
   } = useFriendGroupFeed(isPersonal ? undefined : selectedGroup?.id, user?.id);
+  const {
+    questions,
+    status: questionStatus,
+    error: questionError,
+    refresh: refreshQuestions,
+    create: createQuestion,
+  } = useFriendQuestions(isPersonal ? undefined : selectedGroup?.id, user?.id);
   const {
     deletingPost,
     draftEnd,
@@ -354,7 +367,9 @@ export function FeedView({
         refreshControl={
           <RefreshControl
             refreshing={isFriendFeedRefreshing}
-            onRefresh={refreshFriendFeedByPull}
+            onRefresh={async () => {
+              await Promise.all([refreshFriendFeedByPull(), refreshQuestions()]);
+            }}
             tintColor={colors.friends.accent}
           />
         }
@@ -378,9 +393,13 @@ export function FeedView({
           </Pressable>
         </View>
 
-        {friendFeedStatus === 'loading' ? (
+        {friendTab === 'questions' && questionStatus === 'loading' ? (
           <FriendFeedLoading />
-        ) : friendFeedStatus === 'error' ? (
+        ) : friendTab === 'questions' && questionStatus === 'error' ? (
+          <FriendFeedLoadError message={questionError} onRetry={refreshQuestions} />
+        ) : friendTab === 'feed' && friendFeedStatus === 'loading' ? (
+          <FriendFeedLoading />
+        ) : friendTab === 'feed' && friendFeedStatus === 'error' ? (
           <FriendFeedLoadError
             message={friendFeedError}
             onRetry={refreshFriendFeed}
@@ -408,7 +427,8 @@ export function FeedView({
                 key={post.id}
                 post={post}
                 theme={currentTheme}
-                onReaction={toggleReaction}
+                onReaction={selectFriendReaction}
+                reactionPending={reactionPendingPostId !== null}
                 onEdit={canManage ? () => beginFriendPostEdit(post) : undefined}
                 onDelete={
                   canManage ? () => requestFriendPostDelete(post) : undefined
@@ -431,11 +451,22 @@ export function FeedView({
             {friendFeedError}
           </Text>
         ) : null}
+        {reactionError ? (
+          <Text accessibilityRole="alert" style={styles.friendFeedRefreshError}>
+            {reactionError}
+          </Text>
+        ) : null}
       </ScrollView>
 
       <QuestionModal
         visible={questionOpen}
+        groupId={selectedGroup.id}
+        recipients={user ? selectedGroup.members.filter(member => member.id !== user.id) : []}
         onClose={() => setQuestionOpen(false)}
+        onSubmit={async (content, recipientIds) => {
+          await createQuestion(content, recipientIds);
+          setFriendTab('questions');
+        }}
       />
       <Modal
         visible={deletingFriendPost !== null}
@@ -510,9 +541,8 @@ export function FeedView({
 function QuestionCard({
   question,
 }: {
-  question: ReturnType<typeof useApp>['questions'][number];
+  question: Question;
 }) {
-  const [answer, setAnswer] = useState('');
   return (
     <View style={styles.questionCard}>
       <View style={styles.questionHeader}>
@@ -528,63 +558,89 @@ function QuestionCard({
               <Text style={styles.qaText}>Q&A</Text>
             </View>
           </View>
-          <Text style={styles.questionDate}>6월 29일 (월)</Text>
+          <Text style={styles.questionDate}>{formatPostTimestamp(question.createdAt, 'friends')}</Text>
         </View>
       </View>
       <View style={styles.questionBody}>
         <Text style={styles.questionText}>{question.content}</Text>
-        <Text style={styles.questionMeta}>🎀 받는 사람 은정 · 도윤 · 지우</Text>
+        {question.recipientNames?.length ? (
+          <Text style={styles.questionMeta}>🎀 받는 사람 {question.recipientNames.join(' · ')}</Text>
+        ) : null}
       </View>
       <Text style={styles.answerLabel}>답변 {question.answerCount}개</Text>
-      <View style={styles.answerPreview}>
-        <View style={styles.answerAvatar}>
-          <Text style={styles.answerAvatarText}>지</Text>
-        </View>
-        <View style={styles.answerCopy}>
-          <Text style={styles.answerAuthor}>지우</Text>
-          <Text style={styles.answerText}>
-            작은 응원 한마디와 웃는 눈으로 건네는 눈빛이면 충분해 🌿
-          </Text>
-        </View>
-      </View>
-      <View style={styles.answerInputRow}>
-        <TextInput
-          value={answer}
-          onChangeText={setAnswer}
-          placeholder="질문에 대한 답변 남기기..."
-          placeholderTextColor="#B8BCB8"
-          style={styles.answerInput}
-        />
-        <Pressable accessibilityLabel="답변 보내기" style={styles.sendButton}>
-          <Send size={13} color={colors.friends.accent} />
-        </Pressable>
-      </View>
     </View>
   );
 }
 
 function QuestionModal({
   visible,
+  groupId,
+  recipients,
   onClose,
+  onSubmit,
 }: {
   visible: boolean;
+  groupId: string;
+  recipients: User[];
   onClose: () => void;
+  onSubmit: (content: string, recipientIds: string[]) => Promise<void>;
 }) {
   const [content, setContent] = useState('');
-  const [targets, setTargets] = useState<string[]>(['도윤', '지우']);
-  const names = ['도윤', '지우', '민서'];
+  const [targets, setTargets] = useState<string[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const selectedTargets = recipients.filter(recipient => targets.includes(recipient.id));
+
+  useEffect(() => {
+    if (visible) {
+      setTargets([]);
+      setSubmitError(null);
+    }
+  }, [groupId, visible]);
+
+  useEffect(() => {
+    setContent('');
+  }, [groupId]);
+
+  const close = () => {
+    if (!submittingRef.current) {
+      onClose();
+    }
+  };
+
+  const submit = async () => {
+    if (submittingRef.current || !content.trim() || selectedTargets.length === 0) {
+      return;
+    }
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      await onSubmit(content.trim(), selectedTargets.map(recipient => recipient.id));
+      setContent('');
+      setTargets([]);
+      onClose();
+    } catch (requestError) {
+      setSubmitError(requestError instanceof Error ? requestError.message : '질문을 보내지 못했어요.');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <Modal
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
-      <Pressable style={styles.modalBackdrop} onPress={onClose}>
+      <Pressable style={styles.modalBackdrop} onPress={close}>
         <Pressable style={styles.questionSheet} onPress={() => undefined}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>❓ 친구들에게 질문 던지기</Text>
-            <Pressable accessibilityLabel="질문 작성 닫기" onPress={onClose}>
+            <Pressable accessibilityLabel="질문 작성 닫기" onPress={close}>
               <X size={17} color={colors.muted} />
             </Pressable>
           </View>
@@ -602,18 +658,20 @@ function QuestionModal({
           <Text style={styles.counter}>{content.length}/300</Text>
           <Text style={styles.sheetLabel}>질문을 받을 친구 선택</Text>
           <View style={styles.targetRow}>
-            {names.map(name => {
-              const selected = targets.includes(name);
+            {recipients.map(recipient => {
+              const selected = targets.includes(recipient.id);
               return (
                 <Pressable
-                  key={name}
+                  key={recipient.id}
                   onPress={() =>
                     setTargets(current =>
-                      current.includes(name)
-                        ? current.filter(item => item !== name)
-                        : [...current, name],
+                      current.includes(recipient.id)
+                        ? current.filter(item => item !== recipient.id)
+                        : [...current, recipient.id],
                     )
                   }
+                  accessibilityLabel={`${recipient.nickname} 선택`}
+                  accessibilityState={{selected}}
                   style={[
                     styles.targetChip,
                     selected && styles.targetChipSelected,
@@ -626,22 +684,29 @@ function QuestionModal({
                       selected && styles.targetTextSelected,
                     ]}
                   >
-                    {name}
+                    {recipient.nickname}
                   </Text>
                 </Pressable>
               );
             })}
+            {recipients.length === 0 ? (
+              <Text style={styles.targetText}>질문을 받을 친구가 없어요.</Text>
+            ) : null}
           </View>
+          {submitError ? <Text accessibilityRole="alert" style={styles.friendFeedRefreshError}>{submitError}</Text> : null}
           <Pressable
-            disabled={!content.trim() || targets.length === 0}
+            accessibilityRole="button"
+            accessibilityLabel="질문 보내기"
+            onPress={submit}
+            disabled={!content.trim() || selectedTargets.length === 0 || isSubmitting}
             style={[
               styles.sendQuestion,
-              (!content.trim() || targets.length === 0) &&
+              (!content.trim() || selectedTargets.length === 0 || isSubmitting) &&
                 styles.sendQuestionDisabled,
             ]}
           >
             <Send size={13} color={colors.white} />
-            <Text style={styles.sendQuestionText}>질문 보내기</Text>
+            <Text style={styles.sendQuestionText}>{isSubmitting ? '질문 보내는 중...' : '질문 보내기'}</Text>
           </Pressable>
         </Pressable>
       </Pressable>
@@ -1556,7 +1621,7 @@ const styles = StyleSheet.create({
     fontSize: 8,
     color: colors.muted,
   },
-  targetRow: { flexDirection: 'row', gap: 7 },
+  targetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   targetChip: {
     height: 27,
     paddingHorizontal: 10,

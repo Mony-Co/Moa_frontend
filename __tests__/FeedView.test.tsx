@@ -8,6 +8,7 @@ import {
 } from '../src/services/personalFeed';
 import { useApp } from '../src/state/AppContext';
 import {useFriendGroupFeed} from '../src/features/friend-feed/hooks/useFriendGroupFeed';
+import {useFriendQuestions} from '../src/features/friend-feed/hooks/useFriendQuestions';
 import {colors} from '../src/theme';
 import { Post, Question } from '../src/types';
 
@@ -25,6 +26,10 @@ jest.mock('../src/features/friend-feed/hooks/useFriendGroupFeed', () => ({
   useFriendGroupFeed: jest.fn(),
 }));
 
+jest.mock('../src/features/friend-feed/hooks/useFriendQuestions', () => ({
+  useFriendQuestions: jest.fn(),
+}));
+
 const mockedFetchPersonalFeed = jest.mocked(fetchPersonalFeed);
 const mockedClearRepresentativeEmotion = jest.mocked(
   clearRepresentativeEmotion,
@@ -34,6 +39,7 @@ const mockedSelectRepresentativeEmotion = jest.mocked(
 );
 const mockedUseApp = jest.mocked(useApp);
 const mockedUseFriendGroupFeed = jest.mocked(useFriendGroupFeed);
+const mockedUseFriendQuestions = jest.mocked(useFriendQuestions);
 
 describe('FeedView', () => {
   beforeEach(() => {
@@ -52,6 +58,14 @@ describe('FeedView', () => {
     } as unknown as ReturnType<typeof useApp>);
     mockedSelectRepresentativeEmotion.mockResolvedValue(undefined);
     mockedClearRepresentativeEmotion.mockResolvedValue(undefined);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions: [],
+      status: 'ready',
+      error: null,
+      isCreating: false,
+      refresh: jest.fn(),
+      create: jest.fn(),
+    });
     mockedUseFriendGroupFeed.mockReturnValue({
       posts: [],
       status: 'ready',
@@ -65,6 +79,9 @@ describe('FeedView', () => {
       requestDelete: jest.fn(),
       cancelDelete: jest.fn(),
       confirmDelete: jest.fn(),
+      reactionError: null,
+      reactionPendingPostId: null,
+      selectReaction: jest.fn(),
     });
   });
 
@@ -312,7 +329,6 @@ describe('FeedView', () => {
       syncRepresentativeEmotions: jest.fn(),
       toggleReaction: jest.fn(),
     } as unknown as ReturnType<typeof useApp>);
-
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
 
     await view.findByTestId('personal-date-summary-2026-08-12');
@@ -514,6 +530,9 @@ describe('FeedView', () => {
       requestDelete: jest.fn(),
       cancelDelete: jest.fn(),
       confirmDelete: jest.fn(),
+      reactionError: null,
+      reactionPendingPostId: null,
+      selectReaction: jest.fn(),
     });
     const onCalendarOpenChange = jest.fn();
 
@@ -578,6 +597,9 @@ describe('FeedView', () => {
       requestDelete,
       cancelDelete: jest.fn(),
       confirmDelete: jest.fn(),
+      reactionError: null,
+      reactionPendingPostId: null,
+      selectReaction: jest.fn(),
     });
 
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
@@ -628,6 +650,9 @@ describe('FeedView', () => {
       requestDelete: jest.fn(),
       cancelDelete,
       confirmDelete,
+      reactionError: null,
+      reactionPendingPostId: null,
+      selectReaction: jest.fn(),
     });
 
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
@@ -649,6 +674,7 @@ describe('FeedView', () => {
         content: '나에게 온 질문',
         createdAt: '2026-08-13T10:00:00+09:00',
         recipientIds: ['user_me', 'user_friend'],
+        recipientNames: ['나', '친구'],
         answerCount: 0,
       },
       {
@@ -681,6 +707,14 @@ describe('FeedView', () => {
       syncRepresentativeEmotions: jest.fn(),
       toggleReaction: jest.fn(),
     } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions,
+      status: 'ready',
+      error: null,
+      isCreating: false,
+      refresh: jest.fn(),
+      create: jest.fn(),
+    });
 
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
 
@@ -688,29 +722,189 @@ describe('FeedView', () => {
     await fireEvent.press(view.getByText('질문 답변'));
     expect(view.getByText('나에게 온 질문')).toBeOnTheScreen();
     expect(view.getByText('친구에게 온 질문')).toBeOnTheScreen();
+    expect(view.getByText('🎀 받는 사람 나 · 친구')).toBeOnTheScreen();
     expect(view.queryByText('다른 그룹 질문')).toBeNull();
   });
 
-  it('나를 수신자로 선택한 질문이 없으면 질문 건수 배지를 표시하지 않는다', async () => {
+  it('질문 대상에는 현재 그룹의 다른 멤버 이름만 표시하고 선택할 수 있다', async () => {
     mockedUseApp.mockReturnValue({
       user: {id: 'user_me', nickname: '나'},
       currentTheme: 'friends',
-      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
-      questions: [{
-        id: 'question-for-friend',
-        groupId: 'group_1',
-        asker: {id: 'user_other', nickname: '친구'},
-        content: '친구에게 온 질문',
-        createdAt: '2026-08-13T11:00:00+09:00',
-        recipientIds: ['user_friend'],
-        answerCount: 0,
-      }],
+      selectedGroup: {
+        id: 'group_1',
+        name: '친구 그룹',
+        members: [
+          {id: 'user_me', nickname: '나'},
+          {id: 'user_1', nickname: '하늘'},
+          {id: 'user_2', nickname: '바다'},
+        ],
+      },
+      questions: [],
       representativeEmotions: {},
       toggleRepresentativeEmotion: jest.fn(),
       clearRepresentativeEmotion: jest.fn(),
       syncRepresentativeEmotions: jest.fn(),
       toggleReaction: jest.fn(),
     } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문하기'));
+
+    expect(view.getByText('하늘')).toBeOnTheScreen();
+    expect(view.getByText('바다')).toBeOnTheScreen();
+    expect(view.queryByText('나')).toBeNull();
+    expect(view.queryByText('도윤')).toBeNull();
+    expect(view.getByText('질문 보내기')).toBeDisabled();
+
+    await fireEvent.changeText(view.getByPlaceholderText('친구들과 나누고 싶은 사소한 질문이나 생각거리를 적어보세요...'), '오늘 어땠어?');
+    await fireEvent.press(view.getByText('하늘'));
+    expect(view.getByText('질문 보내기')).not.toBeDisabled();
+  });
+
+  it('질문 작성 중 그룹이 바뀌면 이전 그룹의 대상 선택을 지운다', async () => {
+    const appState = {
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {
+        id: 'group_1',
+        name: '첫 번째 그룹',
+        members: [{id: 'user_1', nickname: '하늘'}],
+      },
+      questions: [],
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>;
+    mockedUseApp.mockReturnValue(appState);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문하기'));
+    await fireEvent.changeText(view.getByPlaceholderText('친구들과 나누고 싶은 사소한 질문이나 생각거리를 적어보세요...'), '오늘 어땠어?');
+    await fireEvent.press(view.getByText('하늘'));
+    expect(view.getByText('질문 보내기')).not.toBeDisabled();
+
+    mockedUseApp.mockReturnValue({
+      ...appState,
+      selectedGroup: {
+        id: 'group_2',
+        name: '두 번째 그룹',
+        inviteCode: 'EXAMPLE',
+        members: [{id: 'user_2', nickname: '바다'}],
+      },
+    });
+    await act(async () => {
+      view.rerender(<FeedView onCalendarOpenChange={jest.fn()} />);
+    });
+
+    expect(view.queryByText('하늘')).toBeNull();
+    expect(view.getByText('바다')).toBeOnTheScreen();
+    expect(view.getByText('질문 보내기')).toBeDisabled();
+  });
+
+  it('질문 전송에 성공하면 질문 답변 탭으로 이동한다', async () => {
+    const create = jest.fn().mockResolvedValue(undefined);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions: [], status: 'ready', error: null, isCreating: false,
+      refresh: jest.fn(), create,
+    });
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: [
+        {id: 'user_me', nickname: '나'}, {id: 'user_1', nickname: '하늘'},
+      ]},
+      representativeEmotions: {},
+    } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문하기'));
+    await fireEvent.changeText(view.getByPlaceholderText('친구들과 나누고 싶은 사소한 질문이나 생각거리를 적어보세요...'), '오늘 어땠어?');
+    await fireEvent.press(view.getByText('하늘'));
+    await fireEvent.press(view.getByText('질문 보내기'));
+    expect(create).toHaveBeenCalledWith('오늘 어땠어?', ['user_1']);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(view.queryByText('❓ 친구들에게 질문 던지기')).toBeNull();
+    expect(view.getByText('아직 등록된 질문이 없어요')).toBeOnTheScreen();
+  });
+
+  it('질문 전송 실패 시 입력을 유지하고 다시 보낼 수 있다', async () => {
+    const create = jest.fn().mockRejectedValueOnce(new Error('연결에 실패했어요.')).mockResolvedValueOnce(undefined);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions: [], status: 'ready', error: null, isCreating: false,
+      refresh: jest.fn(), create,
+    });
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: [{id: 'user_1', nickname: '하늘'}]},
+      representativeEmotions: {},
+    } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문하기'));
+    await fireEvent.changeText(view.getByPlaceholderText('친구들과 나누고 싶은 사소한 질문이나 생각거리를 적어보세요...'), '다시 보낼 질문');
+    await fireEvent.press(view.getByText('하늘'));
+    await fireEvent.press(view.getByText('질문 보내기'));
+    expect(await view.findByText('연결에 실패했어요.')).toBeOnTheScreen();
+    expect(view.getByDisplayValue('다시 보낼 질문')).toBeOnTheScreen();
+
+    await fireEvent.press(view.getByText('질문 보내기'));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(view.queryByText('❓ 친구들에게 질문 던지기')).toBeNull();
+  });
+
+  it('질문 목록 조회 실패를 알리고 재시도할 수 있다', async () => {
+    const refresh = jest.fn();
+    mockedUseFriendQuestions.mockReturnValue({
+      questions: [], status: 'error', error: '질문을 불러오지 못했어요.', isCreating: false,
+      refresh, create: jest.fn(),
+    });
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      representativeEmotions: {},
+    } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문 답변'));
+
+    expect(view.getByText('질문을 불러오지 못했어요.')).toBeOnTheScreen();
+    await fireEvent.press(view.getByText('다시 시도'));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('나를 수신자로 선택한 질문이 없으면 질문 건수 배지를 표시하지 않는다', async () => {
+    const questions: Question[] = [{
+      id: 'question-for-friend',
+      groupId: 'group_1',
+      asker: {id: 'user_other', nickname: '친구'},
+      content: '친구에게 온 질문',
+      createdAt: '2026-08-13T11:00:00+09:00',
+      recipientIds: ['user_friend'],
+      answerCount: 0,
+    }];
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions,
+      representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(),
+      clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(),
+      toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions,
+      status: 'ready',
+      error: null,
+      isCreating: false,
+      refresh: jest.fn(),
+      create: jest.fn(),
+    });
 
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
 

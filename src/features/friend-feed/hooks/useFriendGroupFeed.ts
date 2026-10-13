@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {Post} from '../../../types';
-import {deleteFriendPost, fetchFriendGroupFeed} from '../api/friendFeedApi';
+import {Post, ReactionType} from '../../../types';
+import {ApiError} from '../../../services/apiClient';
+import {deleteFriendPost, fetchFriendGroupFeed, selectFriendPostReaction} from '../api/friendFeedApi';
 import {canManageFriendPost} from '../model/postPermissions';
 
 export type FriendGroupFeedStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -16,6 +17,9 @@ export function useFriendGroupFeed(
   const [deletingPost, setDeletingPost] = useState<Post | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [reactionError, setReactionError] = useState<string | null>(null);
+  const [reactionPendingPostId, setReactionPendingPostId] = useState<string | null>(null);
+  const reactionPendingRef = useRef<{groupId: string; postId: string} | null>(null);
   const deletePendingRef = useRef(false);
   const refreshingGroupRef = useRef<string | null>(null);
   const activeGroupIdRef = useRef(groupId);
@@ -94,10 +98,49 @@ export function useFriendGroupFeed(
 
   useEffect(() => {
     refreshingGroupRef.current = null;
+    reactionPendingRef.current = null;
+    setReactionPendingPostId(null);
+    setReactionError(null);
     setIsRefreshing(false);
     setDeletingPost(null);
     setDeleteError(null);
   }, [groupId]);
+
+  const selectReaction = useCallback(async (postId: string, reaction: ReactionType) => {
+    if (!groupId || !userId || reactionPendingRef.current || !posts.some(post => post.id === postId && post.groupId === groupId)) {
+      return;
+    }
+    const request = {groupId, postId};
+    reactionPendingRef.current = request;
+    setReactionPendingPostId(postId);
+    setReactionError(null);
+    try {
+      const result = await selectFriendPostReaction(groupId, postId, reaction);
+      if (activeGroupIdRef.current !== groupId) {
+        return;
+      }
+      setPosts(current => current.map(post => post.id === postId && post.groupId === groupId
+        ? {...post, reactionCounts: result.reactionCounts, myReaction: result.myReaction}
+        : post));
+    } catch (requestError) {
+      if (activeGroupIdRef.current !== groupId) {
+        return;
+      }
+      const message = requestError instanceof Error ? requestError.message : '공감을 저장하지 못했어요.';
+      if (requestError instanceof ApiError && (requestError.status === 401 || requestError.status === 403)) {
+        setPosts([]);
+        setStatus('error');
+        setError(message);
+      } else {
+        setReactionError(message);
+      }
+    } finally {
+      if (reactionPendingRef.current === request) {
+        reactionPendingRef.current = null;
+        setReactionPendingPostId(null);
+      }
+    }
+  }, [groupId, posts, userId]);
 
   const requestDelete = (post: Post) => {
     if (!canManageFriendPost(post, groupId, userId)) {
@@ -156,6 +199,9 @@ export function useFriendGroupFeed(
     deletingPost,
     deleteError,
     isDeleting,
+    reactionError,
+    reactionPendingPostId,
+    selectReaction,
     requestDelete,
     cancelDelete,
     confirmDelete,

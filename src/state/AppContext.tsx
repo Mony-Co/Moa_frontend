@@ -13,7 +13,6 @@ import {
   EmotionType,
   Group,
   Post,
-  Question,
   ReactionType,
   ThemeMode,
   User,
@@ -29,6 +28,7 @@ import {
   joinFriendGroup,
   leaveFriendGroup,
 } from '../features/groups/api/groupApi';
+import {ApiError} from '../services/apiClient';
 
 type FriendGroupsStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -49,7 +49,6 @@ interface AppContextValue {
   friendGroupsError: string | null;
   selectedGroup: Group | null;
   posts: Post[];
-  questions: Question[];
   representativeEmotions: Record<string, RepresentativeEmotion>;
   loginWithKakao: () => Promise<void>;
   logout: () => Promise<void>;
@@ -57,7 +56,7 @@ interface AppContextValue {
   changeTheme: (theme: ThemeMode) => void;
   setActiveTab: (tab: AppTab) => void;
   selectGroup: (groupId: string) => void;
-  refreshFriendGroups: () => Promise<void>;
+  refreshFriendGroups: (mode?: 'pull') => Promise<void>;
   editingPersonalPost: Post | null;
   beginPersonalPostEdit: (post: Post) => void;
   clearPersonalPostEdit: () => void;
@@ -88,7 +87,6 @@ export function AppProvider({ children }: PropsWithChildren) {
   );
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [posts, setPosts] = useState<Post[]>([]);
-  const [questions] = useState<Question[]>([]);
   const [representativeEmotions, setRepresentativeEmotions] = useState<
     Record<string, RepresentativeEmotion>
   >({});
@@ -103,8 +101,10 @@ export function AppProvider({ children }: PropsWithChildren) {
   const hasResolvedFriendGroups =
     friendGroupsStatus === 'ready' || friendGroupsStatus === 'error';
 
-  const refreshFriendGroups = useCallback(async () => {
-    setFriendGroupsStatus('loading');
+  const refreshFriendGroups = useCallback(async (mode?: 'pull') => {
+    if (mode !== 'pull') {
+      setFriendGroupsStatus('loading');
+    }
     setFriendGroupsError(null);
     try {
       const nextGroups = await fetchFriendGroups();
@@ -119,9 +119,15 @@ export function AppProvider({ children }: PropsWithChildren) {
       });
       setFriendGroupsStatus('ready');
     } catch (requestError) {
-      setGroups([]);
-      setSelectedGroupId('');
-      setFriendGroupsStatus('error');
+      if (
+        mode !== 'pull' ||
+        (requestError instanceof ApiError &&
+          (requestError.status === 401 || requestError.status === 403))
+      ) {
+        setGroups([]);
+        setSelectedGroupId('');
+        setFriendGroupsStatus('error');
+      }
       setFriendGroupsError(
         requestError instanceof Error
           ? requestError.message
@@ -366,7 +372,6 @@ export function AppProvider({ children }: PropsWithChildren) {
       friendGroupsError,
       selectedGroup,
       posts,
-      questions,
       representativeEmotions,
       loginWithKakao,
       logout,
@@ -401,7 +406,6 @@ export function AppProvider({ children }: PropsWithChildren) {
       friendGroupsError,
       selectedGroup,
       posts,
-      questions,
       representativeEmotions,
       loginWithKakao,
       logout,

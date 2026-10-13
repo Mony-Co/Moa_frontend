@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import {
   Copy,
   LogOut,
   Plus,
+  RefreshCw,
   UserPlus,
   UsersRound,
   X,
@@ -34,10 +36,12 @@ export function GroupView() {
     handleCreate,
     handleJoin,
     handleLeave,
+    handleRefresh,
     inviteCode,
     isCreating,
     isJoining,
     isLeaving,
+    isRefreshing,
     joinError,
     leaveError,
     message,
@@ -53,8 +57,16 @@ export function GroupView() {
   return (
     <>
       <ScrollView
+        testID="group-management-scroll"
         contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}>
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.friends.accent}
+          />
+        }>
         <View style={styles.inviteCard}>
           <View style={styles.cardTitleRow}>
             <UserPlus size={14} color={colors.friends.accent} />
@@ -96,15 +108,34 @@ export function GroupView() {
               내가 소속된 그룹 ({groups.length})
             </Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="새 그룹 만들기"
-            onPress={() => setCreateOpen(true)}
-            style={styles.createButton}>
-            <Plus size={11} color={colors.friends.accent} />
-            <Text style={styles.createButtonText}>새 그룹 만들기</Text>
-          </Pressable>
+          <View style={styles.sectionActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="그룹 목록 새로고침"
+              accessibilityState={{
+                disabled: friendGroupsStatus === 'loading' || isRefreshing,
+              }}
+              disabled={friendGroupsStatus === 'loading' || isRefreshing}
+              onPress={handleRefresh}
+              style={styles.refreshButton}>
+              <RefreshCw size={14} color={colors.friends.accent} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="새 그룹 만들기"
+              onPress={() => setCreateOpen(true)}
+              style={styles.createButton}>
+              <Plus size={11} color={colors.friends.accent} />
+              <Text style={styles.createButtonText}>새 그룹 만들기</Text>
+            </Pressable>
+          </View>
         </View>
+
+        {friendGroupsStatus === 'ready' && friendGroupsError ? (
+          <Text accessibilityRole="alert" style={styles.refreshError}>
+            {friendGroupsError}
+          </Text>
+        ) : null}
 
         {friendGroupsStatus === 'loading' ? (
           <Text style={styles.loadMessage}>그룹을 불러오는 중이에요.</Text>
@@ -348,6 +379,16 @@ const styles = StyleSheet.create({
   },
   sectionTitleRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
   sectionTitle: {fontSize: 11, fontWeight: '900', color: '#626963'},
+  sectionActions: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  refreshButton: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 7,
+    backgroundColor: colors.friends.soft,
+  },
+  refreshError: {marginBottom: 10, fontSize: 10, color: '#C85757'},
   loadMessage: {paddingVertical: 20, textAlign: 'center', fontSize: 11, color: colors.muted},
   loadError: {paddingVertical: 20, alignItems: 'center'},
   loadErrorText: {fontSize: 11, color: '#C85757'},

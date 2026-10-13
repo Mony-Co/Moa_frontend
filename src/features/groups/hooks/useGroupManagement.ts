@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useCallback, useRef, useState} from 'react';
 import {Group} from '../../../types';
 import {useApp} from '../../../state/AppContext';
 
@@ -25,6 +25,25 @@ export function useGroupManagement() {
   const [groupToLeave, setGroupToLeave] = useState<Group | null>(null);
   const [leaveError, setLeaveError] = useState('');
   const [isLeaving, setIsLeaving] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const refreshingRef = useRef(false);
+
+  const handleRefresh = useCallback(async () => {
+    if (friendGroupsStatus === 'loading' || refreshingRef.current) {
+      return;
+    }
+
+    refreshingRef.current = true;
+    setIsRefreshing(true);
+    try {
+      await refreshFriendGroups(
+        friendGroupsStatus === 'ready' ? 'pull' : undefined,
+      );
+    } finally {
+      refreshingRef.current = false;
+      setIsRefreshing(false);
+    }
+  }, [friendGroupsStatus, refreshFriendGroups]);
 
   const handleCreate = async () => {
     if (!groupName.trim() || isCreating) {
@@ -112,9 +131,11 @@ export function useGroupManagement() {
     handleCreate,
     handleJoin,
     handleLeave,
+    handleRefresh,
     isCreating,
     isJoining,
     isLeaving,
+    isRefreshing,
     inviteCode,
     joinError,
     leaveError,

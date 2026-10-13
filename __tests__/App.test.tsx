@@ -1,5 +1,5 @@
 import React from 'react';
-import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {act, fireEvent, render, waitFor} from '@testing-library/react-native';
 import App from '../App';
 import {fetchPersonalFeed} from '../src/services/personalFeed';
 import {
@@ -12,6 +12,8 @@ import {fetchFriendGroupFeed} from '../src/features/friend-feed/api/friendFeedAp
 import {getKakaoAccessToken} from '../src/features/auth/api/kakaoSdk';
 import {exchangeKakaoToken} from '../src/features/auth/api/authApi';
 import {getSession, saveSession} from '../src/features/auth/api/sessionStore';
+import {Group} from '../src/types';
+import {ApiError} from '../src/services/apiClient';
 
 jest.mock('../src/features/auth/api/kakaoSdk', () => ({
   getKakaoAccessToken: jest.fn(),
@@ -278,6 +280,99 @@ describe('App', () => {
     ).toBeOnTheScreen();
     expect(view.getByTestId('empty-group-card')).toBeOnTheScreen();
     expect(view.getByLabelText('새 그룹 만들기')).toBeOnTheScreen();
+  });
+
+  it('그룹 관리에서 당겨서 새로고침하고 중복 요청을 막는다', async () => {
+    jest.useRealTimers();
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('친구 테마'));
+    await view.findByText('모아 메이트 🍃');
+    await fireEvent.press(view.getByRole('tab', {name: '그룹 관리'}));
+
+    const requestCount = mockedFetchFriendGroups.mock.calls.length;
+    let resolveRefresh: (groups: Group[]) => void = () => undefined;
+    mockedFetchFriendGroups.mockImplementationOnce(
+      () =>
+        new Promise<Group[]>(resolve => {
+          resolveRefresh = resolve;
+        }),
+    );
+    let refreshPromise: Promise<void> | undefined;
+    await act(async () => {
+      refreshPromise = view.getByTestId('group-management-scroll').props
+        .refreshControl.props.onRefresh();
+      await Promise.resolve();
+    });
+
+    expect(
+      view.getByTestId('group-management-scroll').props.refreshControl.props
+        .refreshing,
+    ).toBe(true);
+    expect(
+      view.getByLabelText('그룹 목록 새로고침').props.accessibilityState,
+    ).toMatchObject({disabled: true});
+    expect(view.getAllByText('모아 메이트 🍃').length).toBeGreaterThan(0);
+
+    await act(async () => {
+      view.getByTestId('group-management-scroll').props.refreshControl.props.onRefresh();
+      resolveRefresh([
+        {
+          id: 'group_1',
+          name: '모아 메이트 🍃',
+          inviteCode: 'MOA104',
+          members: [
+            {id: 'user_me', nickname: '은정'},
+            {id: 'user_friend', nickname: '친구'},
+          ],
+        },
+      ]);
+      await refreshPromise;
+    });
+
+    expect(mockedFetchFriendGroups).toHaveBeenCalledTimes(requestCount + 1);
+    expect(view.getByText('2/5명')).toBeOnTheScreen();
+    expect(
+      view.getByTestId('group-management-scroll').props.refreshControl.props
+        .refreshing,
+    ).toBe(false);
+  });
+
+  it('그룹 목록 새로고침 실패 시 현재 목록을 유지하고 다시 시도할 수 있다', async () => {
+    jest.useRealTimers();
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('친구 테마'));
+    await view.findByText('모아 메이트 🍃');
+    await fireEvent.press(view.getByRole('tab', {name: '그룹 관리'}));
+
+    mockedFetchFriendGroups.mockRejectedValueOnce(new Error('네트워크 오류'));
+    await fireEvent.press(view.getByLabelText('그룹 목록 새로고침'));
+
+    expect(await view.findByText('네트워크 오류')).toBeOnTheScreen();
+    expect(view.getAllByText('모아 메이트 🍃').length).toBeGreaterThan(0);
+    await fireEvent.press(view.getByLabelText('그룹 목록 새로고침'));
+    await waitFor(() => expect(view.queryByText('네트워크 오류')).toBeNull());
+  });
+
+  it('그룹 목록 새로고침에서 권한이 거부되면 기존 그룹을 숨긴다', async () => {
+    jest.useRealTimers();
+    const view = await render(<App />);
+
+    await fireEvent.press(view.getByText('카카오 로그인'));
+    await fireEvent.press(view.getByText('친구 테마'));
+    await view.findByText('모아 메이트 🍃');
+    await fireEvent.press(view.getByRole('tab', {name: '그룹 관리'}));
+
+    mockedFetchFriendGroups.mockRejectedValueOnce(
+      new ApiError(403, 'FORBIDDEN', '접근할 수 없습니다.'),
+    );
+    await fireEvent.press(view.getByLabelText('그룹 목록 새로고침'));
+
+    expect(await view.findByText('접근할 수 없습니다.')).toBeOnTheScreen();
+    expect(view.queryByText('모아 메이트 🍃')).toBeNull();
   });
 
   it('그룹 생성 요청이 성공하면 서버가 만든 그룹을 선택한다', async () => {

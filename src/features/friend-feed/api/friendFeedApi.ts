@@ -1,7 +1,7 @@
 import {Platform} from 'react-native';
 import {API_BASE_URL} from '../../../config/api';
 import {apiFormDataRequest, apiRequest} from '../../../services/apiClient';
-import {EmotionType, Post} from '../../../types';
+import {EmotionType, Post, ReactionType} from '../../../types';
 import {PostPhoto} from '../../recording/model/photo';
 
 interface GroupFeedApiResponse {
@@ -21,7 +21,48 @@ interface FriendPostApiResponse {
   content: string | null;
   photoUrl: string | null;
   tags: string[];
+  reactionCount: number;
+  reactionCounts: Partial<Record<ServerReactionType, number>>;
+  myReactionType: ServerReactionType | null;
   createdAt: string;
+}
+
+type ServerReactionType = 'LIKE' | 'CHEER' | 'HUG';
+
+interface FriendPostReactionApiResponse {
+  postId: number;
+  myReactionType: ServerReactionType | null;
+  reactionCount: number;
+  reactionCounts: Partial<Record<ServerReactionType, number>>;
+}
+
+export interface FriendPostReaction {
+  myReaction?: ReactionType;
+  reactionCounts: Record<ReactionType, number>;
+}
+
+const serverReactionType: Record<ReactionType, ServerReactionType> = {
+  like: 'LIKE',
+  support: 'CHEER',
+  hug: 'HUG',
+};
+
+function toReactionType(type: ServerReactionType | null | undefined): ReactionType | undefined {
+  if (type === 'LIKE') {
+    return 'like';
+  }
+  if (type === 'CHEER') {
+    return 'support';
+  }
+  return type === 'HUG' ? 'hug' : undefined;
+}
+
+function toReactionCounts(counts: Partial<Record<ServerReactionType, number>> = {}): Record<ReactionType, number> {
+  return {
+    like: counts.LIKE ?? 0,
+    support: counts.CHEER ?? 0,
+    hug: counts.HUG ?? 0,
+  };
 }
 
 export interface FriendPostInput {
@@ -64,6 +105,8 @@ function toFriendPost(groupId: string, post: FriendPostApiResponse): Post {
     groupId,
     authorOwned: post.authorOwned === true,
     reactions: {like: [], support: [], hug: []},
+    reactionCounts: toReactionCounts(post.reactionCounts),
+    myReaction: toReactionType(post.myReactionType),
   };
 }
 
@@ -77,6 +120,17 @@ export async function fetchFriendGroupFeed(groupId: string): Promise<Post[]> {
   );
 
   return response.posts.map(post => toFriendPost(groupId, post));
+}
+
+export async function selectFriendPostReaction(groupId: string, postId: string, reaction: ReactionType): Promise<FriendPostReaction> {
+  const response = await apiRequest<FriendPostReactionApiResponse>(
+    `/groups/${encodeURIComponent(groupId)}/posts/${encodeURIComponent(postId)}/reaction`,
+    {method: 'POST', body: {reactionType: serverReactionType[reaction]}},
+  );
+  return {
+    myReaction: toReactionType(response.myReactionType),
+    reactionCounts: toReactionCounts(response.reactionCounts),
+  };
 }
 
 export async function createFriendPost(

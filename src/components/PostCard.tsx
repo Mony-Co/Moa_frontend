@@ -37,6 +37,7 @@ export function PostCard({
   post,
   theme,
   onReaction,
+  reactionPending = false,
   isRepresentative = false,
   onRepresentativeSelect,
   onRepresentativeClear,
@@ -48,6 +49,7 @@ export function PostCard({
   post: Post;
   theme: ThemeMode;
   onReaction: (postId: string, reaction: ReactionType) => void;
+  reactionPending?: boolean;
   isRepresentative?: boolean;
   onRepresentativeSelect?: () => void;
   onRepresentativeClear?: () => void;
@@ -259,11 +261,15 @@ export function PostCard({
               {reactionMeta.map(item => (
                 <Pressable
                   key={item.type}
+                  disabled={reactionPending}
+                  accessibilityRole="button"
+                  accessibilityState={{selected: post.myReaction === item.type, disabled: reactionPending}}
+                  accessibilityLabel={`${item.label} 반응 ${post.myReaction === item.type ? '취소' : '선택'}`}
                   onPress={() => {
                     onReaction(post.id, item.type);
                     setPickerOpen(false);
                   }}
-                  style={styles.pickerItem}
+                  style={[styles.pickerItem, post.myReaction === item.type && styles.reactionSelected]}
                 >
                   <Text style={styles.pickerEmoji}>{item.emoji}</Text>
                   <Text style={styles.pickerLabel}>{item.label}</Text>
@@ -276,6 +282,8 @@ export function PostCard({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="공감 반응 선택"
+              disabled={reactionPending}
+              accessibilityState={{disabled: reactionPending}}
               onPress={() => setPickerOpen(value => !value)}
               style={[
                 styles.reaction,
@@ -286,16 +294,19 @@ export function PostCard({
               <Text style={[styles.actionLabel, { color: accent }]}>공감</Text>
             </Pressable>
             {reactionMeta.map(item =>
-              post.reactions[item.type].length > 0 ? (
+              (post.reactionCounts?.[item.type] ?? post.reactions[item.type].length) > 0 ? (
                 <Pressable
                   key={item.type}
                   accessibilityLabel={`${item.label} 반응`}
+                  accessibilityRole="button"
+                  accessibilityState={{selected: post.myReaction === item.type, disabled: reactionPending}}
+                  disabled={reactionPending}
                   onPress={() => onReaction(post.id, item.type)}
-                  style={styles.reaction}
+                  style={[styles.reaction, post.myReaction === item.type && styles.reactionSelected]}
                 >
                   <Text style={styles.reactionEmoji}>{item.emoji}</Text>
                   <Text style={styles.reactionCount}>
-                    {post.reactions[item.type].length}
+                    {post.reactionCounts?.[item.type] ?? post.reactions[item.type].length}
                   </Text>
                 </Pressable>
               ) : null,

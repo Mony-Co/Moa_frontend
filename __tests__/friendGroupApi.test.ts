@@ -4,6 +4,7 @@ import {
   deleteFriendPostPhoto,
   fetchRecommendedFriendTags,
   fetchFriendGroupFeed,
+  selectFriendPostReaction,
   updateFriendPost,
 } from '../src/features/friend-feed/api/friendFeedApi';
 import {
@@ -125,6 +126,9 @@ describe('친구 그룹 API 변환', () => {
           content: '오늘의 공유 글',
           photoUrl: null,
           tags: ['산책'],
+          reactionCount: 3,
+          reactionCounts: {LIKE: 2, CHEER: 1},
+          myReactionType: 'CHEER',
           createdAt: '2026-09-04T01:00:00Z',
         },
       ],
@@ -143,9 +147,29 @@ describe('친구 그룹 API 변환', () => {
         type: 'friend_post',
         groupId: '12',
         reactions: {like: [], support: [], hug: []},
+        reactionCounts: {like: 2, support: 1, hug: 0},
+        myReaction: 'support',
       },
     ]);
     expect(mockedApiRequest).toHaveBeenCalledWith('/groups/12/feed');
+  });
+
+  it('선택한 공감을 서버에 저장하고 현재 반응 수를 변환한다', async () => {
+    mockedApiRequest.mockResolvedValueOnce({
+      postId: 32,
+      myReactionType: 'HUG',
+      reactionCount: 2,
+      reactionCounts: {LIKE: 1, HUG: 1},
+    });
+
+    await expect(selectFriendPostReaction('12', '32', 'hug')).resolves.toEqual({
+      myReaction: 'hug',
+      reactionCounts: {like: 1, support: 0, hug: 1},
+    });
+    expect(mockedApiRequest).toHaveBeenCalledWith('/groups/12/posts/32/reaction', {
+      method: 'POST',
+      body: {reactionType: 'HUG'},
+    });
   });
 
   it('친구 기록 작성 요청을 선택한 그룹으로 전송한다', async () => {

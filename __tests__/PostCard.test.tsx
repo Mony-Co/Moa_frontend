@@ -121,6 +121,22 @@ describe('PostCard', () => {
     expect(view.getByText('8월 19일 · 오후 9:42')).toBeOnTheScreen();
   });
 
+  it('서버에 저장된 공감 수와 내 선택을 표시하고 재클릭을 전달한다', async () => {
+    const onReaction = jest.fn();
+    const view = await render(
+      <PostCard
+        post={{...joyPost, id: 'friend-post', type: 'friend_post', reactionCounts: {like: 2, support: 1, hug: 0}, myReaction: 'support'}}
+        theme="friends"
+        onReaction={onReaction}
+      />,
+    );
+
+    expect(view.getByText('2')).toBeOnTheScreen();
+    expect(view.getByLabelText('응원 반응').props.accessibilityState).toMatchObject({selected: true});
+    await fireEvent.press(view.getByLabelText('응원 반응'));
+    expect(onReaction).toHaveBeenCalledWith('friend-post', 'support');
+  });
+
   it('친구 감정 공유에 큰 감정 이미지와 한 줄 문구만 표시한다', async () => {
     const view = await render(
       <PostCard

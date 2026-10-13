@@ -43,6 +43,8 @@ export interface Post {
   type: 'personal' | 'friend_emotion' | 'friend_post';
   groupId?: string;
   reactions: Record<ReactionType, string[]>;
+  reactionCounts?: Record<ReactionType, number>;
+  myReaction?: ReactionType;
 }
 
 export interface Question {
@@ -52,5 +54,6 @@ export interface Question {
   content: string;
   createdAt: string;
   recipientIds: string[];
+  recipientNames?: string[];
   answerCount: number;
 }

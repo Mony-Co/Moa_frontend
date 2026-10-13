@@ -2,17 +2,21 @@ import {act, renderHook, waitFor} from '@testing-library/react-native';
 import {
   deleteFriendPost,
   fetchFriendGroupFeed,
+  selectFriendPostReaction,
 } from '../src/features/friend-feed/api/friendFeedApi';
 import {useFriendGroupFeed} from '../src/features/friend-feed/hooks/useFriendGroupFeed';
+import {ApiError} from '../src/services/apiClient';
 import {Post} from '../src/types';
 
 jest.mock('../src/features/friend-feed/api/friendFeedApi', () => ({
   deleteFriendPost: jest.fn(),
   fetchFriendGroupFeed: jest.fn(),
+  selectFriendPostReaction: jest.fn(),
 }));
 
 const mockedDeleteFriendPost = jest.mocked(deleteFriendPost);
 const mockedFetchFriendGroupFeed = jest.mocked(fetchFriendGroupFeed);
+const mockedSelectFriendPostReaction = jest.mocked(selectFriendPostReaction);
 
 const ownPost: Post = {
   id: 'post-1',
@@ -181,5 +185,58 @@ describe('useFriendGroupFeed 글 삭제', () => {
       await firstDelete;
     });
     expect(view.result.current.posts).toEqual([]);
+  });
+});
+
+describe('useFriendGroupFeed 공감', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedFetchFriendGroupFeed.mockResolvedValue([ownPost]);
+  });
+
+  it('서버 저장이 끝난 뒤 선택과 반응 수를 표시하고 중복 요청을 막는다', async () => {
+    let resolveReaction: (value: {myReaction: 'like'; reactionCounts: {like: number; support: number; hug: number}}) => void = () => undefined;
+    mockedSelectFriendPostReaction.mockImplementationOnce(() => new Promise(resolve => { resolveReaction = resolve; }));
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    let firstRequest: Promise<void> | undefined;
+    await act(() => {
+      firstRequest = view.result.current.selectReaction('post-1', 'like');
+      view.result.current.selectReaction('post-1', 'like');
+    });
+    expect(mockedSelectFriendPostReaction).toHaveBeenCalledTimes(1);
+    expect(view.result.current.posts).toEqual([ownPost]);
+    expect(view.result.current.reactionPendingPostId).toBe('post-1');
+
+    await act(async () => {
+      resolveReaction({myReaction: 'like', reactionCounts: {like: 1, support: 0, hug: 0}});
+      await firstRequest;
+    });
+    expect(view.result.current.posts[0].myReaction).toBe('like');
+    expect(view.result.current.posts[0].reactionCounts?.like).toBe(1);
+    expect(view.result.current.reactionPendingPostId).toBeNull();
+  });
+
+  it('저장 실패 시 기존 표시를 유지하고 오류를 보여준다', async () => {
+    mockedSelectFriendPostReaction.mockRejectedValueOnce(new Error('네트워크 오류'));
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    await act(async () => view.result.current.selectReaction('post-1', 'hug'));
+
+    expect(view.result.current.posts).toEqual([ownPost]);
+    expect(view.result.current.reactionError).toBe('네트워크 오류');
+  });
+
+  it('그룹 접근이 거부되면 피드를 비운다', async () => {
+    mockedSelectFriendPostReaction.mockRejectedValueOnce(new ApiError(403, 'GROUP_ACCESS_DENIED', '접근 권한이 없습니다.'));
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    await act(async () => view.result.current.selectReaction('post-1', 'hug'));
+
+    expect(view.result.current.posts).toEqual([]);
+    expect(view.result.current.status).toBe('error');
   });
 });
