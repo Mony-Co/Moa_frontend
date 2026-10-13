@@ -9,6 +9,7 @@ import {
 import { useApp } from '../src/state/AppContext';
 import {useFriendGroupFeed} from '../src/features/friend-feed/hooks/useFriendGroupFeed';
 import {useFriendQuestions} from '../src/features/friend-feed/hooks/useFriendQuestions';
+import {fetchFriendComments} from '../src/features/friend-feed/api/friendCommentApi';
 import {colors} from '../src/theme';
 import { Post, Question } from '../src/types';
 
@@ -29,6 +30,10 @@ jest.mock('../src/features/friend-feed/hooks/useFriendGroupFeed', () => ({
 jest.mock('../src/features/friend-feed/hooks/useFriendQuestions', () => ({
   useFriendQuestions: jest.fn(),
 }));
+jest.mock('../src/features/friend-feed/api/friendCommentApi', () => ({
+  fetchFriendComments: jest.fn(), createFriendComment: jest.fn(),
+  updateFriendComment: jest.fn(), deleteFriendComment: jest.fn(),
+}));
 
 const mockedFetchPersonalFeed = jest.mocked(fetchPersonalFeed);
 const mockedClearRepresentativeEmotion = jest.mocked(
@@ -40,6 +45,7 @@ const mockedSelectRepresentativeEmotion = jest.mocked(
 const mockedUseApp = jest.mocked(useApp);
 const mockedUseFriendGroupFeed = jest.mocked(useFriendGroupFeed);
 const mockedUseFriendQuestions = jest.mocked(useFriendQuestions);
+const mockedFetchFriendComments = jest.mocked(fetchFriendComments);
 
 describe('FeedView', () => {
   beforeEach(() => {
@@ -58,6 +64,7 @@ describe('FeedView', () => {
     } as unknown as ReturnType<typeof useApp>);
     mockedSelectRepresentativeEmotion.mockResolvedValue(undefined);
     mockedClearRepresentativeEmotion.mockResolvedValue(undefined);
+    mockedFetchFriendComments.mockResolvedValue([]);
     mockedUseFriendQuestions.mockReturnValue({
       questions: [],
       status: 'ready',
@@ -82,6 +89,7 @@ describe('FeedView', () => {
       reactionError: null,
       reactionPendingPostId: null,
       selectReaction: jest.fn(),
+      updateCommentCount: jest.fn(),
     });
   });
 
@@ -533,6 +541,7 @@ describe('FeedView', () => {
       reactionError: null,
       reactionPendingPostId: null,
       selectReaction: jest.fn(),
+      updateCommentCount: jest.fn(),
     });
     const onCalendarOpenChange = jest.fn();
 
@@ -559,6 +568,25 @@ describe('FeedView', () => {
       expect(view.queryByText('최근 7일 공유 글')).toBeNull();
       expect(onCalendarOpenChange).toHaveBeenCalledWith(false);
     });
+  });
+
+  it('친구 피드의 댓글 버튼을 누르면 해당 그룹과 글의 댓글을 연다', async () => {
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      questions: [], representativeEmotions: {},
+      toggleRepresentativeEmotion: jest.fn(), clearRepresentativeEmotion: jest.fn(),
+      syncRepresentativeEmotions: jest.fn(), toggleReaction: jest.fn(),
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      ...mockedUseFriendGroupFeed('group_1'),
+      posts: [createFriendPost('2', '2026-08-13', '친구 글')],
+    });
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByLabelText('댓글 0개 보기'));
+    expect(mockedFetchFriendComments).toHaveBeenCalledWith('group_1', '2');
+    expect(view.getByLabelText('댓글 닫기')).toBeOnTheScreen();
   });
 
   it('친구 피드에서 작성자 본인 글에만 수정·삭제 메뉴를 보여준다', async () => {
@@ -600,6 +628,7 @@ describe('FeedView', () => {
       reactionError: null,
       reactionPendingPostId: null,
       selectReaction: jest.fn(),
+      updateCommentCount: jest.fn(),
     });
 
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
@@ -653,6 +682,7 @@ describe('FeedView', () => {
       reactionError: null,
       reactionPendingPostId: null,
       selectReaction: jest.fn(),
+      updateCommentCount: jest.fn(),
     });
 
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);

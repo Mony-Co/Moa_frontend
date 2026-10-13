@@ -1,4 +1,5 @@
 import React, {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -45,6 +46,7 @@ import {PersonalFeedDateGroup} from '../features/personal-feed/model/types';
 import {usePersonalFeed} from '../features/personal-feed/hooks/usePersonalFeed';
 import {useFriendFeedDateRange} from '../features/friend-feed/hooks/useFriendFeedDateRange';
 import {useFriendGroupFeed} from '../features/friend-feed/hooks/useFriendGroupFeed';
+import {FriendCommentsModal} from '../features/friend-feed/components/FriendCommentsModal';
 import {useFriendQuestions} from '../features/friend-feed/hooks/useFriendQuestions';
 import {countQuestionsForRecipient} from '../features/friend-feed/model/questionCount';
 import {canManageFriendPost} from '../features/friend-feed/model/postPermissions';
@@ -71,6 +73,8 @@ export function FeedView({
   } = useApp();
   const [friendTab, setFriendTab] = useState<'feed' | 'questions'>('feed');
   const [questionOpen, setQuestionOpen] = useState(false);
+  const [commentPostId, setCommentPostId] = useState<string | null>(null);
+  useEffect(() => setCommentPostId(null), [selectedGroup?.id]);
   const [openFriendPostMenuId, setOpenFriendPostMenuId] = useState<string | null>(
     null,
   );
@@ -91,6 +95,7 @@ export function FeedView({
     reactionError,
     reactionPendingPostId,
     selectReaction: selectFriendReaction,
+    updateCommentCount,
     requestDelete: requestFriendPostDelete,
     cancelDelete: cancelFriendPostDelete,
     confirmDelete: confirmFriendPostDelete,
@@ -162,6 +167,12 @@ export function FeedView({
   const visibleQuestions = questions.filter(
     question => question.groupId === selectedGroup?.id,
   );
+  const commentPost = visiblePosts.find(post => post.id === commentPostId);
+  const handleCommentCountChange = useCallback((count: number) => {
+    if (commentPostId) {
+      updateCommentCount(commentPostId, count);
+    }
+  }, [commentPostId, updateCommentCount]);
   const questionCount = countQuestionsForRecipient(
     questions,
     selectedGroup?.id,
@@ -428,6 +439,7 @@ export function FeedView({
                 post={post}
                 theme={currentTheme}
                 onReaction={selectFriendReaction}
+                onComment={user ? () => setCommentPostId(post.id) : undefined}
                 reactionPending={reactionPendingPostId !== null}
                 onEdit={canManage ? () => beginFriendPostEdit(post) : undefined}
                 onDelete={
@@ -458,6 +470,16 @@ export function FeedView({
         ) : null}
       </ScrollView>
 
+      {commentPost && selectedGroup && user ? (
+        <FriendCommentsModal
+          key={`${selectedGroup.id}:${commentPost.id}`}
+          groupId={selectedGroup.id}
+          postId={commentPost.id}
+          userId={user.id}
+          onClose={() => setCommentPostId(null)}
+          onCountChange={handleCommentCountChange}
+        />
+      ) : null}
       <QuestionModal
         visible={questionOpen}
         groupId={selectedGroup.id}

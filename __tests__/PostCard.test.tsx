@@ -121,6 +121,17 @@ describe('PostCard', () => {
     expect(view.getByText('8월 19일 · 오후 9:42')).toBeOnTheScreen();
   });
 
+  it('친구 피드 댓글 수를 버튼으로 표시하고 누르면 댓글 열기를 전달한다', async () => {
+    const onComment = jest.fn();
+    const view = await render(<PostCard
+      post={{...joyPost, id: 'friend-post', type: 'friend_emotion', commentCount: 2}}
+      theme="friends" onReaction={jest.fn()} onComment={onComment}
+    />);
+
+    await fireEvent.press(view.getByLabelText('댓글 2개 보기'));
+    expect(onComment).toHaveBeenCalledTimes(1);
+  });
+
   it('서버에 저장된 공감 수와 내 선택을 표시하고 재클릭을 전달한다', async () => {
     const onReaction = jest.fn();
     const view = await render(

@@ -22,6 +22,7 @@ interface FriendPostApiResponse {
   photoUrl: string | null;
   tags: string[];
   reactionCount: number;
+  commentCount: number;
   reactionCounts: Partial<Record<ServerReactionType, number>>;
   myReactionType: ServerReactionType | null;
   createdAt: string;
@@ -107,6 +108,7 @@ function toFriendPost(groupId: string, post: FriendPostApiResponse): Post {
     reactions: {like: [], support: [], hug: []},
     reactionCounts: toReactionCounts(post.reactionCounts),
     myReaction: toReactionType(post.myReactionType),
+    commentCount: post.commentCount ?? 0,
   };
 }
 

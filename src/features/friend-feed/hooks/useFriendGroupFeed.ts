@@ -142,6 +142,12 @@ export function useFriendGroupFeed(
     }
   }, [groupId, posts, userId]);
 
+  const updateCommentCount = useCallback((postId: string, count: number) => {
+    setPosts(current => current.map(post => post.id === postId && post.groupId === groupId
+      ? {...post, commentCount: count}
+      : post));
+  }, [groupId]);
+
   const requestDelete = (post: Post) => {
     if (!canManageFriendPost(post, groupId, userId)) {
       return;
@@ -202,6 +208,7 @@ export function useFriendGroupFeed(
     reactionError,
     reactionPendingPostId,
     selectReaction,
+    updateCommentCount,
     requestDelete,
     cancelDelete,
     confirmDelete,

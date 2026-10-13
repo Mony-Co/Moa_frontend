@@ -127,6 +127,7 @@ describe('친구 그룹 API 변환', () => {
           photoUrl: null,
           tags: ['산책'],
           reactionCount: 3,
+          commentCount: 2,
           reactionCounts: {LIKE: 2, CHEER: 1},
           myReactionType: 'CHEER',
           createdAt: '2026-09-04T01:00:00Z',
@@ -149,6 +150,7 @@ describe('친구 그룹 API 변환', () => {
         reactions: {like: [], support: [], hug: []},
         reactionCounts: {like: 2, support: 1, hug: 0},
         myReaction: 'support',
+        commentCount: 2,
       },
     ]);
     expect(mockedApiRequest).toHaveBeenCalledWith('/groups/12/feed');

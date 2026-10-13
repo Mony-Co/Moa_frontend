@@ -45,6 +45,7 @@ export interface Post {
   reactions: Record<ReactionType, string[]>;
   reactionCounts?: Record<ReactionType, number>;
   myReaction?: ReactionType;
+  commentCount?: number;
 }
 
 export interface Question {

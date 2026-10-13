@@ -43,6 +43,7 @@ export function PostCard({
   onRepresentativeClear,
   onEdit,
   onDelete,
+  onComment,
   menuOpen: controlledMenuOpen,
   onMenuOpenChange,
 }: {
@@ -55,6 +56,7 @@ export function PostCard({
   onRepresentativeClear?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onComment?: () => void;
   menuOpen?: boolean;
   onMenuOpenChange?: (open: boolean) => void;
 }) {
@@ -311,11 +313,11 @@ export function PostCard({
                 </Pressable>
               ) : null,
             )}
-            {!isEmotionShare ? (
-              <View style={styles.commentHint}>
+            {onComment ? (
+              <Pressable accessibilityRole="button" accessibilityLabel={`댓글 ${post.commentCount ?? 0}개 보기`} onPress={onComment} style={styles.commentHint}>
                 <MessageCircle size={13} color={colors.muted} />
-                <Text style={styles.commentText}>댓글</Text>
-              </View>
+                <Text style={styles.commentText}>댓글 {post.commentCount ?? 0}</Text>
+              </Pressable>
             ) : null}
           </View>
         </>
@@ -546,6 +548,9 @@ const styles = StyleSheet.create({
   reactionCount: {fontSize: 11, fontWeight: '800', color: colors.ink},
   commentHint: {
     marginLeft: 'auto',
+    minHeight: 44,
+    minWidth: 64,
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
