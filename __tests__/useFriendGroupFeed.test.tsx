@@ -195,7 +195,7 @@ describe('useFriendGroupFeed 공감', () => {
   });
 
   it('서버 저장이 끝난 뒤 선택과 반응 수를 표시하고 중복 요청을 막는다', async () => {
-    let resolveReaction: (value: {myReaction: 'like'; reactionCounts: {like: number; support: number; hug: number}}) => void = () => undefined;
+    let resolveReaction: (value: {myReactions: Array<'like' | 'support'>; reactionCounts: {like: number; support: number; hug: number}}) => void = () => undefined;
     mockedSelectFriendPostReaction.mockImplementationOnce(() => new Promise(resolve => { resolveReaction = resolve; }));
     const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
     await waitFor(() => expect(view.result.current.status).toBe('ready'));
@@ -210,10 +210,10 @@ describe('useFriendGroupFeed 공감', () => {
     expect(view.result.current.reactionPendingPostId).toBe('post-1');
 
     await act(async () => {
-      resolveReaction({myReaction: 'like', reactionCounts: {like: 1, support: 0, hug: 0}});
+      resolveReaction({myReactions: ['like', 'support'], reactionCounts: {like: 1, support: 1, hug: 0}});
       await firstRequest;
     });
-    expect(view.result.current.posts[0].myReaction).toBe('like');
+    expect(view.result.current.posts[0].myReactions).toEqual(['like', 'support']);
     expect(view.result.current.posts[0].reactionCounts?.like).toBe(1);
     expect(view.result.current.reactionPendingPostId).toBeNull();
   });
@@ -227,6 +227,25 @@ describe('useFriendGroupFeed 공감', () => {
 
     expect(view.result.current.posts).toEqual([ownPost]);
     expect(view.result.current.reactionError).toBe('네트워크 오류');
+  });
+
+  it('한 종류의 공감을 취소해도 다른 내 공감 표시는 유지한다', async () => {
+    mockedFetchFriendGroupFeed.mockResolvedValueOnce([{
+      ...ownPost,
+      myReactions: ['like', 'support'],
+      reactionCounts: {like: 1, support: 1, hug: 0},
+    }]);
+    mockedSelectFriendPostReaction.mockResolvedValueOnce({
+      myReactions: ['like'],
+      reactionCounts: {like: 1, support: 0, hug: 0},
+    });
+    const view = await renderHook(() => useFriendGroupFeed('group-1', 'app-user'));
+    await waitFor(() => expect(view.result.current.status).toBe('ready'));
+
+    await act(async () => view.result.current.selectReaction('post-1', 'support'));
+
+    expect(view.result.current.posts[0].myReactions).toEqual(['like']);
+    expect(view.result.current.posts[0].reactionCounts).toEqual({like: 1, support: 0, hug: 0});
   });
 
   it('그룹 접근이 거부되면 피드를 비운다', async () => {

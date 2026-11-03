@@ -44,6 +44,8 @@ export function PostCard({
   onEdit,
   onDelete,
   onComment,
+  reactionPickerOpen: controlledPickerOpen,
+  onReactionPickerOpenChange,
   menuOpen: controlledMenuOpen,
   onMenuOpenChange,
 }: {
@@ -57,11 +59,21 @@ export function PostCard({
   onEdit?: () => void;
   onDelete?: () => void;
   onComment?: () => void;
+  reactionPickerOpen?: boolean;
+  onReactionPickerOpenChange?: (open: boolean) => void;
   menuOpen?: boolean;
   onMenuOpenChange?: (open: boolean) => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const isPickerOpen = controlledPickerOpen ?? pickerOpen;
+  const setReactionPickerOpen = (open: boolean) => {
+    if (onReactionPickerOpenChange) {
+      onReactionPickerOpenChange(open);
+      return;
+    }
+    setPickerOpen(open);
+  };
   const isMenuOpen = controlledMenuOpen ?? menuOpen;
   const setMoreMenuOpen = (open: boolean) => {
     if (onMenuOpenChange) {
@@ -76,6 +88,7 @@ export function PostCard({
   const tagBackground = theme === 'friends' ? '#E7EAE7' : `${accent}10`;
   const timestamp = formatPostTimestamp(post.createdAt, theme);
   const isEmotionShare = post.type === 'friend_emotion';
+  const myReactions = post.myReactions ?? [];
 
   return (
     <View
@@ -83,7 +96,11 @@ export function PostCard({
         styles.card,
         theme === 'friends' && styles.friendCard,
         theme === 'personal' && styles.personalCard,
+        isMenuOpen && styles.cardWithOpenMenu,
       ]}
+      onTouchStart={() => {
+        if (isPickerOpen) { setReactionPickerOpen(false); }
+      }}
     >
       <View style={styles.header}>
         <View
@@ -258,20 +275,20 @@ export function PostCard({
 
       {theme === 'friends' ? (
         <>
-          {pickerOpen ? (
-            <View style={styles.reactionPicker}>
+          {isPickerOpen ? (
+            <View style={styles.reactionPicker} onTouchStart={event => event.stopPropagation()}>
               {reactionMeta.map(item => (
                 <Pressable
                   key={item.type}
                   disabled={reactionPending}
                   accessibilityRole="button"
-                  accessibilityState={{selected: post.myReaction === item.type, disabled: reactionPending}}
-                  accessibilityLabel={`${item.label} 반응 ${post.myReaction === item.type ? '취소' : '선택'}`}
+                  accessibilityState={{selected: myReactions.includes(item.type), disabled: reactionPending}}
+                  accessibilityLabel={`${item.label} 반응 ${myReactions.includes(item.type) ? '취소' : '선택'}`}
                   onPress={() => {
                     onReaction(post.id, item.type);
-                    setPickerOpen(false);
+                    setReactionPickerOpen(false);
                   }}
-                  style={[styles.pickerItem, post.myReaction === item.type && styles.reactionSelected]}
+                  style={[styles.pickerItem, myReactions.includes(item.type) && styles.pickerItemSelected]}
                 >
                   <Text style={styles.pickerEmoji}>{item.emoji}</Text>
                   <Text style={styles.pickerLabel}>{item.label}</Text>
@@ -285,11 +302,12 @@ export function PostCard({
               accessibilityRole="button"
               accessibilityLabel="공감 반응 선택"
               disabled={reactionPending}
-              accessibilityState={{disabled: reactionPending}}
-              onPress={() => setPickerOpen(value => !value)}
+              accessibilityState={{selected: myReactions.length > 0, disabled: reactionPending}}
+              onTouchStart={event => event.stopPropagation()}
+              onPress={() => setReactionPickerOpen(!isPickerOpen)}
               style={[
                 styles.reaction,
-                pickerOpen && styles.reactionSelected,
+                (isPickerOpen || myReactions.length > 0) && styles.reactionMainSelected,
               ]}
             >
               <Smile size={13} color={accent} />
@@ -299,12 +317,12 @@ export function PostCard({
               (post.reactionCounts?.[item.type] ?? post.reactions[item.type].length) > 0 ? (
                 <Pressable
                   key={item.type}
-                  accessibilityLabel={`${item.label} 반응`}
+                  accessibilityLabel={`${item.label} 반응${myReactions.includes(item.type) ? ', 내가 공감함' : ''}`}
                   accessibilityRole="button"
-                  accessibilityState={{selected: post.myReaction === item.type, disabled: reactionPending}}
+                  accessibilityState={{selected: myReactions.includes(item.type), disabled: reactionPending}}
                   disabled={reactionPending}
                   onPress={() => onReaction(post.id, item.type)}
-                  style={[styles.reaction, post.myReaction === item.type && styles.reactionSelected]}
+                  style={[styles.reaction, myReactions.includes(item.type) && styles.reactionSelected]}
                 >
                   <Text style={styles.reactionEmoji}>{item.emoji}</Text>
                   <Text style={styles.reactionCount}>
@@ -340,6 +358,7 @@ function EmotionTitle({ post }: { post: Post }) {
 
 const styles = StyleSheet.create({
   card: {
+    position: 'relative',
     marginHorizontal: 14,
     marginBottom: 12,
     padding: 15,
@@ -353,6 +372,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 1,
   },
+  cardWithOpenMenu: {zIndex: 1, elevation: 2},
   friendCard: {
     marginHorizontal: 10,
     marginBottom: 16,
@@ -524,6 +544,7 @@ const styles = StyleSheet.create({
   actions: {
     minHeight: 32,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 5,
     marginTop: 9,
@@ -540,8 +561,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#FAFAF9',
   },
   reactionSelected: {
-    borderColor: colors.friends.border,
-    backgroundColor: colors.friends.soft,
+    borderColor: colors.friends.accent,
+  },
+  reactionMainSelected: {
+    borderColor: colors.friends.accent,
+  },
+  pickerItemSelected: {
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: colors.friends.accent,
   },
   actionLabel: {fontSize: 11, fontWeight: '800'},
   reactionEmoji: {fontSize: 13},

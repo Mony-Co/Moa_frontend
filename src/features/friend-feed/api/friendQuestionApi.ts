@@ -1,5 +1,12 @@
 import {apiRequest} from '../../../services/apiClient';
-import {Question} from '../../../types';
+import {Question, QuestionAnswer} from '../../../types';
+
+interface QuestionAnswerApiResponse {
+  id: number;
+  author: {id: number; nickname: string; profileImageUrl: string | null};
+  content: string;
+  createdAt: string;
+}
 
 interface QuestionApiResponse {
   id: number;
@@ -13,6 +20,7 @@ interface QuestionApiResponse {
   createdAt: string;
   recipients: Array<{id: number; nickname: string}>;
   answerCount: number;
+  answers?: QuestionAnswerApiResponse[];
 }
 
 interface QuestionListApiResponse {
@@ -33,6 +41,20 @@ function toQuestion(question: QuestionApiResponse): Question {
     recipientIds: question.recipients.map(recipient => String(recipient.id)),
     recipientNames: question.recipients.map(recipient => recipient.nickname),
     answerCount: question.answerCount,
+    answers: (question.answers ?? []).map(toAnswer),
+  };
+}
+
+function toAnswer(answer: QuestionAnswerApiResponse): QuestionAnswer {
+  return {
+    id: String(answer.id),
+    author: {
+      id: String(answer.author.id),
+      nickname: answer.author.nickname,
+      profileImageUrl: answer.author.profileImageUrl ?? undefined,
+    },
+    content: answer.content,
+    createdAt: answer.createdAt,
   };
 }
 
@@ -56,4 +78,16 @@ export async function createFriendQuestion(
     },
   );
   return toQuestion(response);
+}
+
+export async function createFriendQuestionAnswer(
+  groupId: string,
+  questionId: string,
+  content: string,
+): Promise<QuestionAnswer> {
+  const response = await apiRequest<QuestionAnswerApiResponse>(
+    `/groups/${encodeURIComponent(groupId)}/questions/${encodeURIComponent(questionId)}/answers`,
+    {method: 'POST', body: {content: content.trim()}},
+  );
+  return toAnswer(response);
 }

@@ -4,6 +4,7 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { PostCard } from '../src/components/PostCard';
 import { AppProvider, useApp } from '../src/state/AppContext';
 import { Post } from '../src/types';
+import {colors} from '../src/theme';
 
 jest.mock('../src/features/auth/hooks/useAuthSession', () => ({
   useAuthSession: () => ({
@@ -132,19 +133,28 @@ describe('PostCard', () => {
     expect(onComment).toHaveBeenCalledTimes(1);
   });
 
-  it('서버에 저장된 공감 수와 내 선택을 표시하고 재클릭을 전달한다', async () => {
+  it('다른 사람의 공감 수와 내가 누른 여러 공감을 구분하고 재클릭을 전달한다', async () => {
     const onReaction = jest.fn();
     const view = await render(
       <PostCard
-        post={{...joyPost, id: 'friend-post', type: 'friend_post', reactionCounts: {like: 2, support: 1, hug: 0}, myReaction: 'support'}}
+        post={{...joyPost, id: 'friend-post', type: 'friend_post', reactionCounts: {like: 2, support: 1, hug: 1}, myReactions: ['support', 'hug']}}
         theme="friends"
         onReaction={onReaction}
       />,
     );
 
     expect(view.getByText('2')).toBeOnTheScreen();
-    expect(view.getByLabelText('응원 반응').props.accessibilityState).toMatchObject({selected: true});
-    await fireEvent.press(view.getByLabelText('응원 반응'));
+    expect(view.getByText('공감')).toBeOnTheScreen();
+    expect(view.queryByText('내 공감')).toBeNull();
+    expect(view.getByLabelText('좋아요 반응').props.accessibilityState).toMatchObject({selected: false});
+    expect(view.getByLabelText('응원 반응, 내가 공감함').props.accessibilityState).toMatchObject({selected: true});
+    expect(view.getByLabelText('안아주기 반응, 내가 공감함').props.accessibilityState).toMatchObject({selected: true});
+    expect(view.getByLabelText('응원 반응, 내가 공감함')).toHaveStyle({borderColor: colors.friends.accent, backgroundColor: '#FAFAF9'});
+    expect(view.getByLabelText('공감 반응 선택')).toHaveStyle({borderColor: colors.friends.accent, backgroundColor: '#FAFAF9'});
+    await fireEvent.press(view.getByLabelText('공감 반응 선택'));
+    expect(view.getByLabelText('응원 반응 취소').props.accessibilityState).toMatchObject({selected: true});
+    expect(view.getByLabelText('좋아요 반응 선택').props.accessibilityState).toMatchObject({selected: false});
+    await fireEvent.press(view.getByLabelText('응원 반응, 내가 공감함'));
     expect(onReaction).toHaveBeenCalledWith('friend-post', 'support');
   });
 

@@ -129,7 +129,7 @@ describe('친구 그룹 API 변환', () => {
           reactionCount: 3,
           commentCount: 2,
           reactionCounts: {LIKE: 2, CHEER: 1},
-          myReactionType: 'CHEER',
+          myReactionTypes: ['LIKE', 'CHEER'],
           createdAt: '2026-09-04T01:00:00Z',
         },
       ],
@@ -149,7 +149,7 @@ describe('친구 그룹 API 변환', () => {
         groupId: '12',
         reactions: {like: [], support: [], hug: []},
         reactionCounts: {like: 2, support: 1, hug: 0},
-        myReaction: 'support',
+        myReactions: ['like', 'support'],
         commentCount: 2,
       },
     ]);
@@ -159,13 +159,13 @@ describe('친구 그룹 API 변환', () => {
   it('선택한 공감을 서버에 저장하고 현재 반응 수를 변환한다', async () => {
     mockedApiRequest.mockResolvedValueOnce({
       postId: 32,
-      myReactionType: 'HUG',
+      myReactionTypes: ['LIKE', 'HUG'],
       reactionCount: 2,
       reactionCounts: {LIKE: 1, HUG: 1},
     });
 
     await expect(selectFriendPostReaction('12', '32', 'hug')).resolves.toEqual({
-      myReaction: 'hug',
+      myReactions: ['like', 'hug'],
       reactionCounts: {like: 1, support: 0, hug: 1},
     });
     expect(mockedApiRequest).toHaveBeenCalledWith('/groups/12/posts/32/reaction', {

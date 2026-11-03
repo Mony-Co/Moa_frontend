@@ -570,7 +570,109 @@ describe('FeedView', () => {
     });
   });
 
-  it('친구 피드의 댓글 버튼을 누르면 해당 그룹과 글의 댓글을 연다', async () => {
+  it('공감 선택 창을 다른 게시글이나 피드 바깥 터치로 닫는다', async () => {
+    mockedUseApp.mockReturnValue({
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      representativeEmotions: {},
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendGroupFeed.mockReturnValue({
+      posts: [
+        createFriendPost('first', '2026-08-13', '첫 번째 글'),
+        createFriendPost('second', '2026-08-13', '두 번째 글'),
+      ],
+      status: 'ready',
+      error: null,
+      refresh: jest.fn(),
+      refreshByPull: jest.fn(),
+      isRefreshing: false,
+      deletingPost: null,
+      deleteError: null,
+      isDeleting: false,
+      requestDelete: jest.fn(),
+      cancelDelete: jest.fn(),
+      confirmDelete: jest.fn(),
+      reactionError: null,
+      reactionPendingPostId: null,
+      selectReaction: jest.fn(),
+      updateCommentCount: jest.fn(),
+    });
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    const buttons = view.getAllByLabelText('공감 반응 선택');
+    await fireEvent.press(buttons[0]);
+    expect(view.getByLabelText('좋아요 반응 선택')).toBeOnTheScreen();
+
+    await fireEvent.press(buttons[1]);
+    expect(view.getAllByLabelText('좋아요 반응 선택')).toHaveLength(1);
+
+    await fireEvent(view.getByTestId('friend-feed-scroll'), 'touchStart');
+    expect(view.queryByLabelText('좋아요 반응 선택')).toBeNull();
+  });
+
+  it('질문 답변 탭은 선택한 조회 기간의 질문만 보여주고 배지에도 반영한다', async () => {
+    const question = (id: string, createdAt: string, groupId = 'group_1'): Question => ({
+      id, groupId, asker: {id: 'friend', nickname: '친구'}, content: id,
+      createdAt, recipientIds: ['user_me'], answerCount: 0,
+    });
+    const questions = [
+      question('오늘 질문', '2026-08-13T23:59:00+09:00'),
+      question('이번 주 질문', '2026-08-07T00:00:00+09:00'),
+      question('기간 밖 질문', '2026-08-06T23:59:00+09:00'),
+      question('다른 그룹 질문', '2026-08-13T12:00:00+09:00', 'group_2'),
+    ];
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      representativeEmotions: {},
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions, status: 'ready', error: null, isCreating: false,
+      refresh: jest.fn(), create: jest.fn(),
+    });
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문 답변'));
+    expect(view.getByText('오늘 질문')).toBeOnTheScreen();
+    expect(view.getByText('이번 주 질문')).toBeOnTheScreen();
+    expect(view.queryByText('기간 밖 질문')).toBeNull();
+    expect(view.queryByText('다른 그룹 질문')).toBeNull();
+    expect(view.getByTestId('question-count-badge')).toHaveTextContent('2');
+
+    await view.rerender(<FeedView calendarOpen onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('오늘'));
+    await fireEvent.press(view.getByText('적용하기'));
+    expect(view.getByText('오늘 질문')).toBeOnTheScreen();
+    expect(view.queryByText('이번 주 질문')).toBeNull();
+    expect(view.getByTestId('question-count-badge')).toHaveTextContent('1');
+  });
+
+  it('현재 그룹의 질문이 조회 기간 밖에만 있으면 기간별 빈 상태를 보여준다', async () => {
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: []},
+      representativeEmotions: {},
+    } as unknown as ReturnType<typeof useApp>);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions: [{
+        id: 'old', groupId: 'group_1', asker: {id: 'friend', nickname: '친구'},
+        content: '지난 질문', createdAt: '2026-08-06T23:59:00+09:00',
+        recipientIds: ['user_me'], answerCount: 0,
+      }],
+      status: 'ready', error: null, isCreating: false,
+      refresh: jest.fn(), create: jest.fn(),
+    });
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문 답변'));
+    expect(view.getByText('선택한 기간에 질문이 없어요')).toBeOnTheScreen();
+    expect(view.queryByText('지난 질문')).toBeNull();
+    expect(view.queryByTestId('question-count-badge')).toBeNull();
+  });
+
+  it('친구 피드의 댓글 버튼을 누르면 게시글 상세로 이동하고 돌아온다', async () => {
     mockedUseApp.mockReturnValue({
       user: {id: 'user_me', nickname: '나'},
       currentTheme: 'friends',
@@ -586,7 +688,11 @@ describe('FeedView', () => {
     const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
     await fireEvent.press(view.getByLabelText('댓글 0개 보기'));
     expect(mockedFetchFriendComments).toHaveBeenCalledWith('group_1', '2');
-    expect(view.getByLabelText('댓글 닫기')).toBeOnTheScreen();
+    expect(view.getByTestId('friend-post-detail')).toBeOnTheScreen();
+    expect(view.getByText('피드 상세')).toBeOnTheScreen();
+    expect(view.queryByTestId('friend-feed-scroll')).toBeNull();
+    await fireEvent.press(view.getByLabelText('피드로 돌아가기'));
+    expect(view.getByTestId('friend-feed-scroll')).toBeOnTheScreen();
   });
 
   it('친구 피드에서 작성자 본인 글에만 수정·삭제 메뉴를 보여준다', async () => {
@@ -752,7 +858,10 @@ describe('FeedView', () => {
     await fireEvent.press(view.getByText('질문 답변'));
     expect(view.getByText('나에게 온 질문')).toBeOnTheScreen();
     expect(view.getByText('친구에게 온 질문')).toBeOnTheScreen();
-    expect(view.getByText('🎀 받는 사람 나 · 친구')).toBeOnTheScreen();
+    const recipients = within(view.getByTestId('question-recipients-question-for-me'));
+    expect(recipients.getByText('받는 사람:')).toBeOnTheScreen();
+    expect(recipients.getByText('나')).toBeOnTheScreen();
+    expect(recipients.getByText('친구')).toBeOnTheScreen();
     expect(view.queryByText('다른 그룹 질문')).toBeNull();
   });
 
@@ -789,6 +898,37 @@ describe('FeedView', () => {
     await fireEvent.changeText(view.getByPlaceholderText('친구들과 나누고 싶은 사소한 질문이나 생각거리를 적어보세요...'), '오늘 어땠어?');
     await fireEvent.press(view.getByText('하늘'));
     expect(view.getByText('질문 보내기')).not.toBeDisabled();
+  });
+
+  it('질문 받을 친구를 모두 선택하고 한 번에 해제할 수 있다', async () => {
+    const create = jest.fn().mockResolvedValue(undefined);
+    mockedUseFriendQuestions.mockReturnValue({
+      questions: [], status: 'ready', error: null, isCreating: false,
+      refresh: jest.fn(), create,
+    });
+    mockedUseApp.mockReturnValue({
+      user: {id: 'user_me', nickname: '나'},
+      currentTheme: 'friends',
+      selectedGroup: {id: 'group_1', name: '친구 그룹', members: [
+        {id: 'user_me', nickname: '나'},
+        {id: 'user_1', nickname: '하늘'},
+        {id: 'user_2', nickname: '바다'},
+      ]},
+      representativeEmotions: {},
+    } as unknown as ReturnType<typeof useApp>);
+
+    const view = await render(<FeedView onCalendarOpenChange={jest.fn()} />);
+    await fireEvent.press(view.getByText('질문하기'));
+    await fireEvent.changeText(view.getByPlaceholderText('친구들과 나누고 싶은 사소한 질문이나 생각거리를 적어보세요...'), '오늘 어땠어?');
+    await fireEvent.press(view.getByLabelText('모두 선택'));
+    expect(view.getByLabelText('하늘 선택')).toHaveProp('accessibilityState', {selected: true});
+    expect(view.getByLabelText('바다 선택')).toHaveProp('accessibilityState', {selected: true});
+    expect(view.queryByLabelText('나 선택')).toBeNull();
+    await fireEvent.press(view.getByLabelText('모두 선택 해제'));
+    expect(view.getByText('질문 보내기')).toBeDisabled();
+    await fireEvent.press(view.getByLabelText('모두 선택'));
+    await fireEvent.press(view.getByText('질문 보내기'));
+    expect(create).toHaveBeenCalledWith('오늘 어땠어?', ['user_1', 'user_2']);
   });
 
   it('질문 작성 중 그룹이 바뀌면 이전 그룹의 대상 선택을 지운다', async () => {

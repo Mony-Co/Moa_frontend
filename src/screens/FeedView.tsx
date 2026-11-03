@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  BackHandler,
   Modal,
   Pressable,
   RefreshControl,
@@ -32,7 +33,7 @@ import { EmotionImage } from '../components/EmotionImage';
 import { EMOTIONS } from '../data/emotions';
 import { useApp } from '../state/AppContext';
 import { colors } from '../theme';
-import { Post, Question, ReactionType, User } from '../types';
+import { Post, ReactionType, User } from '../types';
 import {
   buildCalendarDays,
   formatRangeSummary,
@@ -46,18 +47,20 @@ import {PersonalFeedDateGroup} from '../features/personal-feed/model/types';
 import {usePersonalFeed} from '../features/personal-feed/hooks/usePersonalFeed';
 import {useFriendFeedDateRange} from '../features/friend-feed/hooks/useFriendFeedDateRange';
 import {useFriendGroupFeed} from '../features/friend-feed/hooks/useFriendGroupFeed';
-import {FriendCommentsModal} from '../features/friend-feed/components/FriendCommentsModal';
+import {FriendPostDetail} from '../features/friend-feed/components/FriendPostDetail';
 import {useFriendQuestions} from '../features/friend-feed/hooks/useFriendQuestions';
+import {FriendQuestionCard} from '../features/friend-feed/components/FriendQuestionCard';
 import {countQuestionsForRecipient} from '../features/friend-feed/model/questionCount';
 import {canManageFriendPost} from '../features/friend-feed/model/postPermissions';
-import {formatPostTimestamp} from '../features/feed/model/formatPostTimestamp';
 
 export function FeedView({
   calendarOpen = false,
   onCalendarOpenChange,
+  onDetailOpenChange,
 }: {
   calendarOpen?: boolean;
   onCalendarOpenChange: (open: boolean) => void;
+  onDetailOpenChange?: (open: boolean) => void;
 }) {
   const {
     user,
@@ -78,6 +81,7 @@ export function FeedView({
   const [openFriendPostMenuId, setOpenFriendPostMenuId] = useState<string | null>(
     null,
   );
+  const [openReactionPickerPostId, setOpenReactionPickerPostId] = useState<string | null>(null);
   const isPersonal = currentTheme === 'personal';
   const friendDateRange = useFriendFeedDateRange({
     calendarOpen: !isPersonal && calendarOpen,
@@ -164,17 +168,38 @@ export function FeedView({
       selectedGroup?.id,
     ],
   );
-  const visibleQuestions = questions.filter(
+  const groupQuestions = questions.filter(
     question => question.groupId === selectedGroup?.id,
   );
+  const visibleQuestions = groupQuestions.filter(
+    question =>
+      matchesDateRange(
+        question.createdAt,
+        friendDateRange.rangeStart,
+        friendDateRange.rangeEnd,
+      ),
+  );
   const commentPost = visiblePosts.find(post => post.id === commentPostId);
+  const detailOpen = Boolean(commentPost && user) && !isPersonal;
+  useEffect(() => {
+    if (!detailOpen) { return; }
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setCommentPostId(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [detailOpen]);
+  useEffect(() => {
+    onDetailOpenChange?.(detailOpen);
+    return () => onDetailOpenChange?.(false);
+  }, [detailOpen, onDetailOpenChange]);
   const handleCommentCountChange = useCallback((count: number) => {
     if (commentPostId) {
       updateCommentCount(commentPostId, count);
     }
   }, [commentPostId, updateCommentCount]);
   const questionCount = countQuestionsForRecipient(
-    questions,
+    visibleQuestions,
     selectedGroup?.id,
     user?.id,
   );
@@ -324,6 +349,21 @@ export function FeedView({
     );
   }
 
+  if (commentPost && user) {
+    return (
+      <FriendPostDetail
+        key={`${selectedGroup.id}:${commentPost.id}`}
+        groupId={selectedGroup.id}
+        post={commentPost}
+        userId={user.id}
+        onBack={() => setCommentPostId(null)}
+        onCountChange={handleCommentCountChange}
+        onReaction={selectFriendReaction}
+        reactionPending={reactionPendingPostId !== null}
+      />
+    );
+  }
+
   return (
     <>
       <View style={styles.friendTabs}>
@@ -374,7 +414,10 @@ export function FeedView({
           isFriendFeedRefreshing && styles.friendContentRefreshing,
         ]}
         showsVerticalScrollIndicator={false}
-        onTouchStart={() => setOpenFriendPostMenuId(null)}
+        onTouchStart={() => {
+          setOpenFriendPostMenuId(null);
+          setOpenReactionPickerPostId(null);
+        }}
         refreshControl={
           <RefreshControl
             refreshing={isFriendFeedRefreshing}
@@ -418,12 +461,12 @@ export function FeedView({
         ) : friendTab === 'questions' ? (
           visibleQuestions.length > 0 ? (
             visibleQuestions.map(question => (
-              <QuestionCard key={question.id} question={question} />
+              <FriendQuestionCard key={question.id} question={question} currentUserId={user?.id ?? ''} onRefresh={refreshQuestions} />
             ))
           ) : (
             <EmptyState
-              message="아직 등록된 질문이 없어요"
-              detail="먼저 친구에게 다정한 질문을 건네보세요."
+              message={groupQuestions.length > 0 ? '선택한 기간에 질문이 없어요' : '아직 등록된 질문이 없어요'}
+              detail={groupQuestions.length > 0 ? '다른 조회 기간을 선택해보세요.' : '먼저 친구에게 다정한 질문을 건네보세요.'}
             />
           )
         ) : visiblePosts.length > 0 ? (
@@ -439,6 +482,10 @@ export function FeedView({
                 post={post}
                 theme={currentTheme}
                 onReaction={selectFriendReaction}
+                reactionPickerOpen={openReactionPickerPostId === post.id}
+                onReactionPickerOpenChange={open =>
+                  setOpenReactionPickerPostId(open ? post.id : null)
+                }
                 onComment={user ? () => setCommentPostId(post.id) : undefined}
                 reactionPending={reactionPendingPostId !== null}
                 onEdit={canManage ? () => beginFriendPostEdit(post) : undefined}
@@ -470,16 +517,6 @@ export function FeedView({
         ) : null}
       </ScrollView>
 
-      {commentPost && selectedGroup && user ? (
-        <FriendCommentsModal
-          key={`${selectedGroup.id}:${commentPost.id}`}
-          groupId={selectedGroup.id}
-          postId={commentPost.id}
-          userId={user.id}
-          onClose={() => setCommentPostId(null)}
-          onCountChange={handleCommentCountChange}
-        />
-      ) : null}
       <QuestionModal
         visible={questionOpen}
         groupId={selectedGroup.id}
@@ -560,40 +597,6 @@ export function FeedView({
   );
 }
 
-function QuestionCard({
-  question,
-}: {
-  question: Question;
-}) {
-  return (
-    <View style={styles.questionCard}>
-      <View style={styles.questionHeader}>
-        <View style={styles.questionAvatar}>
-          <Text style={styles.questionAvatarText}>
-            {question.asker.nickname[0]}
-          </Text>
-        </View>
-        <View style={styles.questionAuthorBlock}>
-          <View style={styles.questionAuthorRow}>
-            <Text style={styles.questionAuthor}>{question.asker.nickname}</Text>
-            <View style={styles.qaBadge}>
-              <Text style={styles.qaText}>Q&A</Text>
-            </View>
-          </View>
-          <Text style={styles.questionDate}>{formatPostTimestamp(question.createdAt, 'friends')}</Text>
-        </View>
-      </View>
-      <View style={styles.questionBody}>
-        <Text style={styles.questionText}>{question.content}</Text>
-        {question.recipientNames?.length ? (
-          <Text style={styles.questionMeta}>🎀 받는 사람 {question.recipientNames.join(' · ')}</Text>
-        ) : null}
-      </View>
-      <Text style={styles.answerLabel}>답변 {question.answerCount}개</Text>
-    </View>
-  );
-}
-
 function QuestionModal({
   visible,
   groupId,
@@ -613,6 +616,7 @@ function QuestionModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const selectedTargets = recipients.filter(recipient => targets.includes(recipient.id));
+  const allTargetsSelected = recipients.length > 0 && selectedTargets.length === recipients.length;
 
   useEffect(() => {
     if (visible) {
@@ -678,7 +682,19 @@ function QuestionModal({
             style={styles.questionInput}
           />
           <Text style={styles.counter}>{content.length}/300</Text>
-          <Text style={styles.sheetLabel}>질문을 받을 친구 선택</Text>
+          <View style={styles.targetHeading}>
+            <Text style={[styles.sheetLabel, styles.targetHeadingLabel]}>질문을 받을 친구 선택</Text>
+            {recipients.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={allTargetsSelected ? '모두 선택 해제' : '모두 선택'}
+                onPress={() => setTargets(allTargetsSelected ? [] : recipients.map(recipient => recipient.id))}
+                style={styles.selectAllTargets}
+              >
+                <Text style={styles.selectAllTargetsText}>{allTargetsSelected ? '선택 해제' : '모두 선택'}</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <View style={styles.targetRow}>
             {recipients.map(recipient => {
               const selected = targets.includes(recipient.id);
@@ -847,7 +863,6 @@ function CalendarOverlay({
           style={[
             styles.calendarCard,
             {top: cardTopOffset},
-            isFriendTheme && styles.friendCalendarCard,
           ]}>
         <View style={styles.calendarTitleRow}>
           <CalendarDays size={15} color={accentColor} />
@@ -1086,7 +1101,12 @@ function PersonalFeedDateSection({
   };
 
   return (
-    <View testID="personal-date-section">
+    <View
+      testID="personal-date-section"
+      style={[
+        styles.personalDateSection,
+        group.posts.some(post => post.id === openPostMenuId) && styles.personalDateSectionWithOpenMenu,
+      ]}>
       <View testID={`personal-date-header-${group.date}`} style={styles.dateStrip}>
         <View style={styles.dateHeaderRow}>
           <View style={styles.dateLeft}>
@@ -1346,6 +1366,8 @@ const styles = StyleSheet.create({
   },
   deleteCancelText: { fontSize: 14, fontWeight: '800', color: colors.muted },
   personalRoot: { flex: 1 },
+  personalDateSection: {position: 'relative'},
+  personalDateSectionWithOpenMenu: {zIndex: 1},
   scroll: { flex: 1 },
   friendScroll: {backgroundColor: colors.friends.background},
   personalContent: { paddingTop: 14, paddingBottom: 28 },
@@ -1643,6 +1665,10 @@ const styles = StyleSheet.create({
     fontSize: 8,
     color: colors.muted,
   },
+  targetHeading: {marginTop: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  targetHeadingLabel: {marginTop: 0},
+  selectAllTargets: {minHeight: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center'},
+  selectAllTargetsText: {fontSize: 11, fontWeight: '800', color: colors.friends.accent},
   targetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   targetChip: {
     height: 27,
@@ -1685,8 +1711,6 @@ const styles = StyleSheet.create({
     right: 22,
     padding: 13,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#52534F',
     backgroundColor: colors.white,
     shadowColor: '#302F2C',
     shadowOffset: { width: 0, height: 6 },
@@ -1694,7 +1718,6 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 12,
   },
-  friendCalendarCard: {borderColor: colors.friends.border},
   calendarTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   calendarTitle: { fontSize: 13, fontWeight: '900', color: colors.ink },
   calendarCloseButton: {

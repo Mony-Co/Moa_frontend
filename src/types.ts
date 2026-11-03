@@ -44,7 +44,7 @@ export interface Post {
   groupId?: string;
   reactions: Record<ReactionType, string[]>;
   reactionCounts?: Record<ReactionType, number>;
-  myReaction?: ReactionType;
+  myReactions?: ReactionType[];
   commentCount?: number;
 }
 
@@ -57,4 +57,12 @@ export interface Question {
   recipientIds: string[];
   recipientNames?: string[];
   answerCount: number;
+  answers?: QuestionAnswer[];
+}
+
+export interface QuestionAnswer {
+  id: string;
+  author: User;
+  content: string;
+  createdAt: string;
 }

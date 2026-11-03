@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {
   Modal,
   Pressable,
@@ -26,6 +26,7 @@ import {StatsView} from './StatsView';
 import {WriteView} from './WriteView';
 
 export function MainScreen() {
+  const [postDetailOpen, setPostDetailOpen] = useState(false);
   const {
     currentTheme,
     activeTab,
@@ -61,6 +62,7 @@ export function MainScreen() {
         style={[
           styles.header,
           isPersonal ? styles.personalHeader : styles.friendsHeader,
+          postDetailOpen && styles.hidden,
         ]}>
         <Pressable
           accessibilityLabel="메뉴 열기"
@@ -98,6 +100,7 @@ export function MainScreen() {
       <View style={styles.body}>
         {activeTab === 'feed' ? (
           <FeedView
+            onDetailOpenChange={setPostDetailOpen}
             calendarOpen={
               isPersonal ? personalCalendarOpen : friendCalendarOpen
             }
@@ -111,7 +114,7 @@ export function MainScreen() {
         {activeTab === 'group' ? <GroupView /> : null}
       </View>
 
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, postDetailOpen && styles.hidden]}>
         {tabs.map(tab => {
           const Icon = tab.icon;
           const selected = activeTab === tab.id;
@@ -297,6 +300,7 @@ function ThemeCard({
 }
 
 const styles = StyleSheet.create({
+  hidden: {display: 'none'},
   safeArea: {flex: 1, backgroundColor: colors.white},
   mainContent: {flex: 1},
   header: {

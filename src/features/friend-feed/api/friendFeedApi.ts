@@ -24,7 +24,7 @@ interface FriendPostApiResponse {
   reactionCount: number;
   commentCount: number;
   reactionCounts: Partial<Record<ServerReactionType, number>>;
-  myReactionType: ServerReactionType | null;
+  myReactionTypes: ServerReactionType[];
   createdAt: string;
 }
 
@@ -32,13 +32,13 @@ type ServerReactionType = 'LIKE' | 'CHEER' | 'HUG';
 
 interface FriendPostReactionApiResponse {
   postId: number;
-  myReactionType: ServerReactionType | null;
+  myReactionTypes: ServerReactionType[];
   reactionCount: number;
   reactionCounts: Partial<Record<ServerReactionType, number>>;
 }
 
 export interface FriendPostReaction {
-  myReaction?: ReactionType;
+  myReactions: ReactionType[];
   reactionCounts: Record<ReactionType, number>;
 }
 
@@ -56,6 +56,10 @@ function toReactionType(type: ServerReactionType | null | undefined): ReactionTy
     return 'support';
   }
   return type === 'HUG' ? 'hug' : undefined;
+}
+
+function toReactionTypes(types: ServerReactionType[] = []): ReactionType[] {
+  return types.map(toReactionType).filter((type): type is ReactionType => type !== undefined);
 }
 
 function toReactionCounts(counts: Partial<Record<ServerReactionType, number>> = {}): Record<ReactionType, number> {
@@ -107,7 +111,7 @@ function toFriendPost(groupId: string, post: FriendPostApiResponse): Post {
     authorOwned: post.authorOwned === true,
     reactions: {like: [], support: [], hug: []},
     reactionCounts: toReactionCounts(post.reactionCounts),
-    myReaction: toReactionType(post.myReactionType),
+    myReactions: toReactionTypes(post.myReactionTypes),
     commentCount: post.commentCount ?? 0,
   };
 }
@@ -130,7 +134,7 @@ export async function selectFriendPostReaction(groupId: string, postId: string, 
     {method: 'POST', body: {reactionType: serverReactionType[reaction]}},
   );
   return {
-    myReaction: toReactionType(response.myReactionType),
+    myReactions: toReactionTypes(response.myReactionTypes),
     reactionCounts: toReactionCounts(response.reactionCounts),
   };
 }

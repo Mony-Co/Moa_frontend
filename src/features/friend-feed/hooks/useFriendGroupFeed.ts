@@ -120,7 +120,7 @@ export function useFriendGroupFeed(
         return;
       }
       setPosts(current => current.map(post => post.id === postId && post.groupId === groupId
-        ? {...post, reactionCounts: result.reactionCounts, myReaction: result.myReaction}
+        ? {...post, reactionCounts: result.reactionCounts, myReactions: result.myReactions}
         : post));
     } catch (requestError) {
       if (activeGroupIdRef.current !== groupId) {
